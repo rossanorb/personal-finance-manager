@@ -1,0 +1,65 @@
+services:
+  # Server of the Laravel Application with Octane
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile      
+    image: laravel:octane
+    container_name: personal_finance_manager_php
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - .:/var/www
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    networks:
+      - personal_finance_manager_network
+
+  # Server web Nginx as Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: personal_finance_manager_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - .:/var/www
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+    networks:
+      - personal_finance_manager_network
+  mysql:
+    image: mysql:5.7
+    container_name: personal_finance_manager_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: 102030
+      MYSQL_DATABASE: personal_finance_manager
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./docker/mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password=$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - personal_finance_manager_network
+  redis:
+    image: redis:latest
+    container_name: personal_finance_manager_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - personal_finance_manager_network
+
+networks:
+  personal_finance_manager_network:
+    driver: bridge
