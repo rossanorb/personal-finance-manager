@@ -11,7 +11,8 @@ RUN apk add --no-cache \
     git \
     supervisor \
     nodejs \
-    npm
+    npm \
+    su-exec
 
 # Install chokidar globally
 RUN npm install -g chokidar
@@ -26,7 +27,23 @@ RUN install-php-extensions pdo_mysql zip pcntl gd swoole opcache redis
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/local/bin/composer
 
+# Create a non-root user matching the host UID/GID to avoid permission issues
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+
+RUN addgroup -g ${GROUP_ID} -S appuser && \
+    adduser -u ${USER_ID} -G appuser -S appuser -D
+
 WORKDIR /var/www
+
+RUN mkdir -p \
+        storage/app/public \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+        bootstrap/cache && \
+    chown -R appuser:appuser storage bootstrap/cache
 
 EXPOSE 8000
 

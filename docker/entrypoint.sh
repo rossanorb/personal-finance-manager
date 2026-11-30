@@ -1,5 +1,23 @@
 #!/bin/bash
 
+if [ "$(id -u)" = "0" ]; then
+    mkdir -p \
+        storage/app/public \
+        storage/framework/cache/data \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/logs \
+        bootstrap/cache
+
+    chown -R appuser:appuser storage bootstrap/cache
+
+    if [ -f .env ]; then
+        chown appuser:appuser .env
+    fi
+
+    exec su-exec appuser "$0" "$@"
+fi
+
 # If the vendor folder does not exist, run composer install
 if [ ! -d "vendor" ]; then
     echo "Installing Composer dependencies..."
