@@ -1,0 +1,219 @@
+I am starting a new software project from scratch and want to use a Spec-Driven Development (SDD) workflow. Do NOT write application code yet.
+
+- Project Idea: A system to manage personal finances.
+- Target Stack: Backend with Laravel 13 uses Octane and Swoole. It uses API using GraphQL with package Lighthouse.Database MySQL 5.7 and Redis for Sessions, cache and jobs.
+- Architecture Style: Monolithic, simple MVC or HMVC.
+
+
+System_Purpose.md` (Product & Domain Spec): 
+- User registers spendings and categorizes them.
+- No special role for users. All of them are equal.
+- User registers spending and incomes for each one with categories. This can include investments for example. Reports can show the user categories of spending, income. It will be possible to make  visualizer future spendings based on installments.
+
+
+System_Architecture.md:
+- The system runs inside Docker.
+- Folders follow pattern by Clen Architecture as follow below:
+
+**Directory Layout**
+
+app/
+├── Core/                         # Core infrastructure & shared kernel
+│   ├── Exception/
+│   └── Providers/
+│
+├── Domain/                       # Enterprise Business Rules (Pure PHP - No Framework)
+│   ├── User/
+│   │   ├── Model/                # Domain Entities (Pure PHP objects/Value Objects)
+│   │   │   ├── User.php
+│   │   │   └── UserId.php
+│   │   ├── Repository/           # Interfaces / Contracts
+│   │   │   └── UserRepositoryInterface.php
+│   │   └── Exception/
+│   │       └── UserNotFoundException.php
+│   └── Shared/
+│       └── ValueObject/
+│
+├── Application/                  # Application Business Rules / Use Cases
+│   ├── User/
+│   │   ├── UseCase/
+│   │   │   ├── RegisterUserUseCase.php
+│   │   │   └── FindUserByIdUseCase.php
+│   │   ├── DTO/
+│   │   │   ├── RegisterUserInputDTO.php
+│   │   │   └── UserOutputDTO.php
+│   │   └── Port/                 # Output Ports / Primary Interfaces
+│   │       └── PasswordHasherInterface.php
+│
+└── Infrastructure/               # External Drivers & Framework Implementations
+├── Database/
+│   ├── Eloquent/
+│   │   ├── UserModel.php    # Laravel ORM Model (Database Mapping)
+│   │   └── Repositories/    # Concrete Repository Implementations
+│   │       └── EloquentUserRepository.php
+│   └── Migrations/
+├── Http/                     # Delivery Mechanism (Web API / Controllers)
+│   ├── Controllers/
+│   │   └── UserController.php
+│   ├── Requests/            # Laravel Form Requests
+│   └── Presenters/          # API Resources / JsonResponse Formatter
+├── Security/
+│   └── BcryptPasswordHasher.php
+└── Providers/
+└── DomainServiceProvider.php
+
+### Implementation Example
+
+1. Domain Layer (`app/Domain/User/Repository/UserRepositoryInterface.php`)
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\User\Repository;
+
+use App\Domain\User\Model\User;
+use App\Domain\User\Model\UserId;
+
+interface UserRepositoryInterface
+{
+    public function findById(UserId $id): ?User;
+    public function save(User $user): void;
+}
+```
+
+2. Application Layer (`app/Application/User/UseCase/RegisterUserUseCase.php`)
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\User\UseCase;
+
+use App\Application\User\DTO\RegisterUserInputDTO;
+use App\Application\User\DTO\UserOutputDTO;
+use App\Domain\User\Model\User;
+use App\Domain\User\Repository\UserRepositoryInterface;
+use App\Application\User\Port\PasswordHasherInterface;
+
+final readonly class RegisterUserUseCase
+{
+    public function __construct(
+        private UserRepositoryInterface $userRepository,
+        private PasswordHasherInterface $passwordHasher
+    ) {}
+
+    public function execute(RegisterUserInputDTO $dto): UserOutputDTO
+    {
+        $hashedPassword = $this->passwordHasher->hash($dto->password);
+        
+        $user = User::create(
+            name: $dto->name,
+            email: $dto->email,
+            password: $hashedPassword
+        );
+
+        $this->userRepository->save($user);
+
+        return UserOutputDTO::fromDomain($user);
+    }
+}
+```
+
+3. Infrastructure Layer (`app/Infrastructure/Database/Eloquent/Repositories/EloquentUserRepository.php`)
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Database\Eloquent\Repositories;
+
+use App\Domain\User\Model\User as DomainUser;
+use App\Domain\User\Model\UserId;
+use App\Domain\User\Repository\UserRepositoryInterface;
+use App\Infrastructure\Database\Eloquent\UserModel as EloquentUser;
+
+final class EloquentUserRepository implements UserRepositoryInterface
+{
+    public function findById(UserId $id): ?DomainUser
+    {
+        $eloquentUser = EloquentUser::find($id->getValue());
+        
+        if (! $eloquentUser) {
+            return null;
+        }
+
+        return $eloquentUser->toDomain();
+    }
+
+    public function save(DomainUser $user): void
+    {
+        EloquentUser::query()->updateOrCreate(
+            ['id' => $user->getId()->getValue()],
+            [
+                'name' => $user->getName(),
+                'email' => $user->getEmail(),
+                'password' => $user->getPassword(),
+            ]
+        );
+    }
+}
+
+```
+
+4. Service Provider Binding (`app/Infrastructure/Providers/DomainServiceProvider.php`)
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Providers;
+
+use Illuminate\Support\ServiceProvider;
+use App\Domain\User\Repository\UserRepositoryInterface;
+use App\Infrastructure\Database\Eloquent\Repositories\EloquentUserRepository;
+use App\Application\User\Port\PasswordHasherInterface;
+use App\Infrastructure\Security\BcryptPasswordHasher;
+
+final class DomainServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(UserRepositoryInterface::class, EloquentUserRepository::class);
+        $this->app->bind(PasswordHasherInterface::class, BcryptPasswordHasher::class);
+    }
+}
+```
+
+### Architectural Boundaries Enforcement
+
+To prevent accidental leaks between layers (e.g., calling Eloquent directly inside a UseCase or Domain entity), add **PHPStan** and **PHPArkitect** rules to your CI process:
+
+```php
+// phparkitect.php
+use PHPArkitect\Architecture;
+use PHPArkitect\RuleBuilder\Architecture\Architecture;
+
+return static function (Architecture $architecture): void {
+    $architecture
+        ->component('Domain')->definedBy('App\Domain\*')
+        ->component('Application')->definedBy('App\Application\*')
+        ->component('Infrastructure')->definedBy('App\Infrastructure\*');
+
+    $architecture
+        ->where('Domain')->shouldNotDependOnComponents('Application', 'Infrastructure')
+        ->where('Application')->shouldNotDependOnComponents('Infrastructure');
+};
+```
+
+Make changes using user.graphQLql
+
+
+Rules: 
+- Keep every requirement unambiguous, testable, and deterministic so AI coding agents can implement modules directly from these specs.
+- Mark any assumptions you make about my requirements as `[Assumption - Confirm]`. 
+- At the end, list the clarifying questions I need to answer before we scaffold the repository and write the first feature spec.

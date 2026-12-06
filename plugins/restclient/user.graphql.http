@@ -1,0 +1,22 @@
+@token = 15|tCBRelUzI3QsQA8AlEbwSpoZCRu5S6V3gGtM7Gmh
+
+### Find user by ID
+POST http://localhost:8000/graphql
+Authorization: Bearer {{token}}
+Content-Type: application/json
+X-REQUEST-TYPE: GraphQL
+
+query user($id: ID ) {
+  user(id: $id) {
+    id
+    name
+    email
+  }
+}
+
+{
+  "id": 1
+}
+
+
+

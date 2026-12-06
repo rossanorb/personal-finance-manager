@@ -1,58 +1,74 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Personal Finance Manager
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend-only GraphQL API for personal finance management. The project is in the specification phase and follows Spec-Driven Development: requirements are written and reviewed before domain implementation starts.
 
-## About Laravel
+## Purpose
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Record income, expenses, and investments; classify each movement with a user-owned category; generate installment plans; and report realized spending or project future installments. All users are equal and can access only their own data.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Component | Choice |
+|---|---|
+| Backend | Laravel 13 / PHP 8.4 |
+| Runtime | Laravel Octane with Swoole |
+| API | GraphQL through Lighthouse (schema-first) |
+| Database | MySQL 5.7 |
+| Ephemeral state | Redis (sessions, cache, queues) |
+| Runtime environment | Docker Compose: `app`, `nginx`, `mysql`, `redis` |
+| Tests | PHPUnit |
+| Formatting | Laravel Pint |
 
-## Learning Laravel
+The code organization is a monolithic Clean Architecture layout with `Core`, `Domain`, `Application`, and `Infrastructure` layers. The User read slice is implemented; the remaining scaffold is transitional. See `SDD/System_Architecture.md`.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Current state
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Laravel 13.42 scaffold with Lighthouse 6.77 and Octane 2.24 configured.
+- Clean Architecture User slice: domain entity/value object, repository contract, Application use cases/DTOs, Eloquent model/repository, and GraphQL resolver.
+- `users` migration, factory, seeder, and auth provider now use `App\Infrastructure\Database\Eloquent\UserModel`.
+- GraphQL `user` and `users` queries use custom resolvers instead of Lighthouse model directives (unauthenticated; must be guarded or removed before shared deployment).
+- No category, transaction, installment, report, registration, or authentication mutation exists yet.
+- `app/Core/` and the rest of the domain modules do not exist yet.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Documentation
 
-## Agentic Development
+The `SDD/` directory is the source of truth:
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+| Document | Content |
+|---|---|
+| `SDD/README.md` | SDD conventions, document map, and current next actions. |
+| `SDD/System_Purpose.md` | Product purpose, problems, business flows, actors, capabilities, vision, operational context, requirements, and domain model. |
+| `SDD/System_Architecture.md` | Architecture, patterns, rules, conventions, layer boundaries, flows, dependencies, risks, and implementation guidelines. |
+| `SDD/Open_Questions.md` | Assumptions (`A-###`), open questions (`Q-###`), and the decision log. |
+| `SDD/draf-zero-new-project.txt` | Immutable source brief. |
+| `SDD/draft-zero.txt` | Documentation-generation pattern. |
+
+Local module documentation lives in each relevant directory:
+
+`app/`, `app/Application/`, `app/Domain/`, `app/Http/`, `app/Infrastructure/`, `app/Providers/`, `bootstrap/`, `config/`, `database/`, `docker/`, `app/Infrastructure/GraphQL/`, `public/`, `resources/`, `routes/`, `storage/`, and `tests/`.
+
+## Local development
 
 ```bash
-composer require laravel/boost --dev
+# Docker runtime
+docker compose up -d --build
+docker compose logs -f app
+docker compose down
 
-php artisan boost:install
+# Inside the application environment
+composer install
+php artisan migrate
+composer test
+vendor/bin/pint --test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+The GraphQL endpoint is `/graphql`; GraphiQL is available at `/graphiql` in local development. The health endpoint is `/up`.
 
-## Contributing
+## Constraints
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Domain application code MUST NOT be written until the P0 questions in `SDD/Open_Questions.md` are answered and the first feature spec is accepted.
+- GraphQL is the only domain API; no REST domain endpoints are planned.
+- Money uses `DECIMAL(15,2)` and decimal strings, never floating point.
+- Every user-owned operation must be authenticated and ownership-checked.
+- Code must be Octane-safe.
+- Database queries must remain portable between MySQL 5.7 and SQLite tests.

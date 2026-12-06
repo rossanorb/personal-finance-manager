@@ -26,4 +26,5 @@ Homestead.json
 Homestead.yaml
 /docker/mysql_data/*
 !/docker/mysql_data/.gitkeep
+/memory-bank
 Thumbs.db
