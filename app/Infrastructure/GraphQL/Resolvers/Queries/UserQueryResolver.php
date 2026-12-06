@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Infrastructure\GraphQL\Resolvers;
+namespace App\Infrastructure\GraphQL\Resolvers\Queries;
 
 use App\Application\User\DTO\UserOutputDTO;
 use App\Application\User\UseCase\FindUserByEmailUseCase;
