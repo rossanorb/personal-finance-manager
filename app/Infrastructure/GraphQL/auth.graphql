@@ -1,4 +1,45 @@
+type Query {
+    "Basic API availability check."
+    health: String! @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Queries\\HealthQueryResolver@health")
+}
+
 type Mutation {
+    "Register a new unverified user account."
+    register(
+      "The name of the user."
+      name: String! @rules(apply: ["required", "string", "max:255"])
+
+      "The email address of the user."
+      email: String! @rules(apply: ["required", "email", "max:255"])
+
+      "The password of the user."
+      password: String! @rules(apply: ["required", "string", "min:8", "max:255"])
+    ): User! @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Mutations\\AuthMutationResolver@register")
+
+    "Confirm a user's email address using a verification token."
+    confirmEmail(
+      "The email verification token."
+      token: String! @rules(apply: ["required", "string"])
+    ): User! @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Mutations\\AuthMutationResolver@confirmEmail")
+
+    "Request a password reset email."
+    requestPasswordReset(
+      "The email address of the user."
+      email: String! @rules(apply: ["required", "email", "max:255"])
+    ): Boolean! @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Mutations\\AuthMutationResolver@requestPasswordReset")
+
+    "Reset a password using a reset token."
+    resetPassword(
+      "The email address of the user."
+      email: String! @rules(apply: ["required", "email", "max:255"])
+
+      "The password reset token."
+      token: String! @rules(apply: ["required", "string"])
+
+      "The new password of the user."
+      password: String! @rules(apply: ["required", "string", "min:8", "max:255"])
+    ): Boolean! @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Mutations\\AuthMutationResolver@resetPassword")
+
     "Authenticate a user and return an access token."
     login(
       "The email address of the user."

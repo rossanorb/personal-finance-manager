@@ -1,12 +1,12 @@
 # Personal Finance Manager
 
-Backend-only GraphQL API built with Laravel 13, Lighthouse, Sanctum, and Octane. The repository currently implements only the User/Auth slice (login plus user read queries); the financial domain (categories, transactions, installments, reports) does not exist yet.
+Backend-only GraphQL API built with Laravel 13, Lighthouse, Sanctum, and Octane. The repository currently implements only the User/Auth slice; the financial domain (categories, transactions, installments, reports) does not exist yet.
 
 ## Purpose
 
 The long-term product goal is to record income, expenses, and investments; classify movements with user-owned categories; generate installment plans; and report realized spending or project future installments. Users are equal and can access only their own data.
 
-**Current implementation:** `login` mutation issuing a Sanctum personal access token, and `user(id|email)` / `users(name, pagination)` read queries. User queries are currently unauthenticated, and issued tokens are not enforced on any field. See `docs/System_Purpose.md` for the as-is purpose and clearly marked hypotheses about intended product scope.
+**Current implementation:** account registration, email confirmation, password reset, and `login` issuing a Sanctum personal access token. Unverified users cannot log in, verification and password-reset emails are dispatched through Redis-backed queued jobs, and only the authenticated auth payload exposes user data. See `docs/specs/spec01-auth-account-lifecycle.md` for the feature specification and `docs/System_Purpose.md` for product context.
 
 ## Stack
 
@@ -26,40 +26,30 @@ Code is organized in a monolithic Clean Architecture layout under `app/`:
 
 - `app/Domain/` — pure PHP entities, value objects, repository contracts, exceptions.
 - `app/Application/` — use cases, DTOs, framework-free ports.
-- `app/Infrastructure/` — Eloquent adapters, GraphQL schema/resolvers, Sanctum/Laravel adapters, provider bindings.
-- `app/Core/` — not created.
-- `app/Http/` and `app/Providers/` — Laravel scaffold (base controller unused; `AppServiceProvider` empty).
+- `app/Infrastructure/` — Eloquent adapters, GraphQL schema/resolvers, Jobs, Mailables, Sanctum/Laravel adapters, provider bindings.
+- `app/Providers/` — Laravel scaffold (`AppServiceProvider`).
 
 ## Current state
 
 - Laravel 13.42 scaffold with Lighthouse 6.77, Sanctum 4.5, and Octane 2.24 configured.
-- Clean Architecture User slice: `Domain\User\Model\User` / `UserId`, `UserRepositoryInterface`, Application use cases/DTOs, Eloquent `UserModel` / `EloquentUserRepository`, and GraphQL resolvers.
-- `users` and `personal_access_tokens` migrations; `UserFactory` and `DatabaseSeeder` target `App\Infrastructure\Database\Eloquent\UserModel`; `config/auth.php` also uses it.
-- GraphQL `user` and `users` queries use custom resolvers (unauthenticated; must be guarded or removed before shared deployment).
-- `login` mutation issues a Sanctum personal access token through `LoginUseCase`; invalid credentials return GraphQL error code `INVALID_CREDENTIALS`.
-- No category, transaction, installment, report, registration, logout, token revocation, or password-reset functionality exists.
-- Existing tests: 14 tests, 34 assertions pass (`php artisan test`).
+- GraphQL mutations: `register`, `confirmEmail`, `requestPasswordReset`, `resetPassword`, and `login`; `Query.health` exposes the lightweight health field.
+- Email verification tokens and password-reset tokens are stored as SHA-256 hashes with expiry; verification tokens are single-use.
+- Queued jobs `SendEmailVerificationJob` and `SendPasswordResetEmailJob` send emails through the configured mailer; Redis is required for workers.
+- Public `user`/`users` read queries were removed; user data is available through `AuthPayload.user` after login.
+- No category, transaction, installment, report, logout, or token-revocation functionality exists.
+- Tests: `php artisan test` (PHPUnit 12).
 
 ## Documentation
 
-As-is documentation lives in `docs/` (start at `docs/README.md`):
+Start at `docs/README.md`:
 
 | Document | Content |
 |---|---|
-| `docs/README.md` | Documentation index and module README map. |
+| `docs/README.md` | Documentation index. |
 | `docs/System_Purpose.md` | Core purpose, problems solved, implemented flows, actors, capabilities, product vision (`[Hypothesis]`), and operational context. |
 | `docs/System_Architecture.md` | Architecture, patterns, rules, conventions, layer boundaries, flows, dependencies, risks, and implementation guidelines. |
-| `docs/draft-zero.txt` | Documentation-generation pattern used as the base. |
-
-Local module documentation lives in each relevant directory:
-
-- `app/README.md`, `app/Application/README.md`, `app/Application/Auth/README.md`, `app/Application/User/README.md`
-- `app/Domain/README.md`, `app/Domain/User/README.md`
-- `app/Http/README.md`, `app/Providers/README.md`
-- `app/Infrastructure/README.md`, `app/Infrastructure/Database/README.md`, `app/Infrastructure/Providers/README.md`, `app/Infrastructure/Security/README.md`, `app/Infrastructure/GraphQL/README.md`
-- `bootstrap/README.md`, `config/README.md`, `database/README.md`, `docker/README.md`, `plugins/restclient/README.md`, `public/README.md`, `resources/README.md`, `routes/README.md`, `storage/README.md`, `tests/README.md`
-
-Working drafts under `notes/` and `memory-bank/` are Git-ignored and are not part of the as-is documentation baseline.
+| `docs/spec-template.md` | Specification template. |
+| `docs/specs/spec01-auth-account-lifecycle.md` | Auth account-lifecycle feature specification. |
 
 ## Local development
 
@@ -67,6 +57,7 @@ Working drafts under `notes/` and `memory-bank/` are Git-ignored and are not par
 # Docker runtime
 docker compose up -d --build
 docker compose logs -f app
+docker compose exec app php artisan queue:work redis --tries=3
 docker compose down
 
 # Inside the application environment
@@ -78,13 +69,13 @@ vendor/bin/pint --test
 
 The GraphQL endpoint is `/graphql`; GraphiQL is available at `/graphiql` in local development. The health endpoint is `/up`.
 
-Manual GraphQL requests are in `plugins/restclient/user.graphql.http` (VS Code REST Client). Run the `Login` request first to capture the access token; note that `user`/`users` do not enforce it yet.
+Manual GraphQL requests are in `plugins/restclient/user.graphql.http` (VS Code REST Client). Copy verification/reset tokens from the delivered email into the variables at the top of the file.
 
 ## Known constraints and risks
 
-- `user` and `users` queries (including emails) are unauthenticated; tokens issued by `login` are not enforced anywhere.
-- Issued tokens do not expire (`sanctum.expiration = null`) and there is no revocation endpoint.
-- `login` has no rate limiting.
+- Issued Sanctum tokens do not expire (`sanctum.expiration = null`) and there is no logout/revocation endpoint.
+- `login`, registration, and password-reset requests have no rate limiting.
+- Email verification and password-reset delivery require a running Redis queue worker; dispatch failures are logged without exposing errors to clients.
 - `.env.example` commits a concrete `APP_KEY` and DB credentials, and `docker-compose.yml` hard-codes the MySQL root password.
 - GraphQL is the only domain API; no REST domain endpoints are implemented.
 - Database queries must remain portable between MySQL 5.7 and SQLite tests.

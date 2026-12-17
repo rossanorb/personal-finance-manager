@@ -43,6 +43,37 @@ final readonly class User
         return $this->emailVerifiedAt;
     }
 
+    public function isEmailVerified(): bool
+    {
+        return $this->emailVerifiedAt !== null;
+    }
+
+    public function withEmailVerifiedAt(DateTimeImmutable $verifiedAt): self
+    {
+        return new self(
+            id: $this->id,
+            name: $this->name,
+            email: $this->email,
+            password: $this->password,
+            emailVerifiedAt: $verifiedAt,
+            createdAt: $this->createdAt,
+            updatedAt: $this->updatedAt,
+        );
+    }
+
+    public function withPassword(string $passwordHash): self
+    {
+        return new self(
+            id: $this->id,
+            name: $this->name,
+            email: $this->email,
+            password: $passwordHash,
+            emailVerifiedAt: $this->emailVerifiedAt,
+            createdAt: $this->createdAt,
+            updatedAt: $this->updatedAt,
+        );
+    }
+
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;

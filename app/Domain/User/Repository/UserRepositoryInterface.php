@@ -13,10 +13,7 @@ interface UserRepositoryInterface
 
     public function findByEmail(string $email): ?User;
 
-    /**
-     * @return list<User>
-     */
-    public function search(?string $name, int $limit, int $offset): array;
+    public function create(string $name, string $email, string $passwordHash): User;
 
-    public function count(?string $name): int;
+    public function save(User $user): User;
 }

@@ -45,3 +45,14 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## Specification workflow (mandatory)
+
+When the user asks to create, standardize, or update a feature specification or schema using `docs/spec-template.md`:
+
+1. Always load and follow the `spec-standardizer` skill (`.agents/skills/spec-standardizer/SKILL.md`) before writing any spec content.
+2. Read `docs/spec-template.md`, `docs/README.md`, `docs/System_Purpose.md`, and `docs/System_Architecture.md` first.
+3. Write new specs to `docs/specs/specNN-<kebab-slug>.md` using the next zero-padded number; never overwrite an existing spec.
+4. Keep all mandatory template headings in order, fill every placeholder, and use `[NEEDS CLARIFICATION: ...]` for unknown decisions.
+
+If the `spec-standardizer` skill is unavailable, stop and ask how to proceed rather than inventing a spec format.

@@ -1,25 +1,3 @@
-"Indicates what fields are available at the top level of a query operation."
-type Query {
-    "Find a single user by an identifying attribute."
-    user(
-      "Search by primary key."
-      id: ID @rules(apply: ["prohibits:email", "required_without:email"])
-
-      "Search by email address."
-      email: String @rules(apply: ["prohibits:id", "required_without:id", "email"])
-    ): User @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Queries\\UserQueryResolver@user")
-
-    "List multiple users."
-    users(
-      "Filters by name. Accepts SQL LIKE wildcards `%` and `_`."
-      name: String
-    ): [User!]! @paginate(
-      defaultCount: 10
-      maxCount: 100
-      resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Queries\\UserQueryResolver@users"
-    )
-}
-
 "Account of a person who uses this application."
 type User {
     "Unique primary key."

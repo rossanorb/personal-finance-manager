@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Database\Eloquent\Repositories;
 
+use App\Domain\User\Exception\EmailAlreadyExistsException;
 use App\Domain\User\Model\User as DomainUser;
 use App\Domain\User\Model\UserId;
 use App\Domain\User\Repository\UserRepositoryInterface;
 use App\Infrastructure\Database\Eloquent\UserModel;
 use DateTimeImmutable;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 final class EloquentUserRepository implements UserRepositoryInterface
 {
@@ -22,44 +23,44 @@ final class EloquentUserRepository implements UserRepositoryInterface
 
     public function findByEmail(string $email): ?DomainUser
     {
-        $user = UserModel::query()->where('email', $email)->first();
+        $user = UserModel::query()
+            ->whereRaw('LOWER(email) = ?', [strtolower(trim($email))])
+            ->first();
 
         return $user === null ? null : $this->toDomain($user);
     }
 
-    /**
-     * @return list<DomainUser>
-     */
-    public function search(?string $name, int $limit, int $offset): array
+    public function create(string $name, string $email, string $passwordHash): DomainUser
     {
-        $query = UserModel::query();
-        $this->applyNameFilter($query, $name);
-
-        return $query
-            ->orderBy('id')
-            ->offset($offset)
-            ->limit($limit)
-            ->get()
-            ->map(fn (UserModel $user): DomainUser => $this->toDomain($user))
-            ->all();
-    }
-
-    public function count(?string $name): int
-    {
-        $query = UserModel::query();
-        $this->applyNameFilter($query, $name);
-
-        return $query->count();
-    }
-
-    /**
-     * @param  Builder<UserModel>  $query
-     */
-    private function applyNameFilter(Builder $query, ?string $name): void
-    {
-        if ($name !== null && $name !== '') {
-            $query->where('name', 'like', $name);
+        try {
+            $user = UserModel::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'password' => $passwordHash,
+                'email_verified_at' => null,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw new EmailAlreadyExistsException;
         }
+
+        return $this->toDomain($user->refresh());
+    }
+
+    public function save(DomainUser $user): DomainUser
+    {
+        $model = UserModel::query()->findOrFail($user->getId()->getValue());
+
+        $model->name = $user->getName();
+        $model->email = $user->getEmail();
+
+        if ($user->getPassword() !== null) {
+            $model->password = $user->getPassword();
+        }
+
+        $model->email_verified_at = $user->getEmailVerifiedAt();
+        $model->save();
+
+        return $this->toDomain($model->refresh());
     }
 
     private function toDomain(UserModel $user): DomainUser

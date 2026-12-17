@@ -85,4 +85,23 @@ final class LoginTest extends TestCase
 
         $response->assertJsonPath('errors.0.extensions.code', 'INVALID_CREDENTIALS');
     }
+
+    public function test_it_rejects_an_unverified_user(): void
+    {
+        UserModel::factory()->unverified()->create([
+            'email' => 'alice@example.com',
+            'password' => 'secret-password',
+        ]);
+
+        $response = $this->graphQL(/** @lang GraphQL */ '
+            mutation {
+                login(email: "alice@example.com", password: "secret-password") {
+                    access_token
+                }
+            }
+        ');
+
+        $response->assertJsonPath('errors.0.extensions.code', 'EMAIL_NOT_VERIFIED');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
 }

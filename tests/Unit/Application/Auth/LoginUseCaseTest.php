@@ -8,6 +8,7 @@ use App\Application\Auth\DTO\LoginInputDTO;
 use App\Application\Auth\Port\PasswordHasherInterface;
 use App\Application\Auth\Port\TokenIssuerInterface;
 use App\Application\Auth\UseCase\LoginUseCase;
+use App\Domain\User\Exception\EmailNotVerifiedException;
 use App\Domain\User\Exception\InvalidCredentialsException;
 use App\Domain\User\Model\User;
 use App\Domain\User\Model\UserId;
@@ -26,7 +27,7 @@ final class LoginUseCaseTest extends TestCase
             $this->tokens('token-123'),
         );
 
-        $output = $useCase(new LoginInputDTO('alice@example.com', 'secret', 'web'));
+        $output = $useCase(new LoginInputDTO(' ALICE@example.com ', 'secret', 'web'));
 
         $this->assertSame('token-123', $output->accessToken);
         $this->assertSame('alice@example.com', $output->user->email);
@@ -73,14 +74,28 @@ final class LoginUseCaseTest extends TestCase
         $useCase(new LoginInputDTO('alice@example.com', 'secret'));
     }
 
-    private function user(string $email, ?string $password): User
+    public function test_it_rejects_an_unverified_user_with_valid_credentials(): void
+    {
+        $user = $this->user('alice@example.com', 'hashed-password', verified: false);
+        $useCase = new LoginUseCase(
+            $this->repository($user),
+            $this->hasher(valid: true),
+            $this->tokens('token'),
+        );
+
+        $this->expectException(EmailNotVerifiedException::class);
+
+        $useCase(new LoginInputDTO('alice@example.com', 'secret'));
+    }
+
+    private function user(string $email, ?string $password, bool $verified = true): User
     {
         return new User(
             id: UserId::fromString('1'),
             name: 'Alice',
             email: $email,
             password: $password,
-            emailVerifiedAt: null,
+            emailVerifiedAt: $verified ? new DateTimeImmutable : null,
             createdAt: new DateTimeImmutable,
             updatedAt: new DateTimeImmutable,
         );
@@ -102,14 +117,14 @@ final class LoginUseCaseTest extends TestCase
                 return $this->user?->getEmail() === $email ? $this->user : null;
             }
 
-            public function search(?string $name, int $limit, int $offset): array
+            public function create(string $name, string $email, string $passwordHash): User
             {
-                return [];
+                throw new \LogicException('Not used in this test double.');
             }
 
-            public function count(?string $name): int
+            public function save(User $user): User
             {
-                return 0;
+                return $user;
             }
         };
     }
@@ -119,6 +134,11 @@ final class LoginUseCaseTest extends TestCase
         return new class($valid) implements PasswordHasherInterface
         {
             public function __construct(private readonly bool $valid) {}
+
+            public function hash(string $plainPassword): string
+            {
+                return 'hashed-'.$plainPassword;
+            }
 
             public function verify(string $plainPassword, string $passwordHash): bool
             {
