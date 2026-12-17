@@ -28,3 +28,7 @@ Homestead.yaml
 !/docker/mysql_data/.gitkeep
 /memory-bank
 Thumbs.db
+notes
+.agents
+.claude
+.cline

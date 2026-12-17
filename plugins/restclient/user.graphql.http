@@ -1,13 +1,88 @@
-@token = 15|tCBRelUzI3QsQA8AlEbwSpoZCRu5S6V3gGtM7Gmh
+@host = http://localhost:8000
+@email = master@master.com
+@password = 102030
+@device = rest-client
 
-### Find user by ID
-POST http://localhost:8000/graphql
+### Login with the seeded master user (run this first)
+# @name login
+POST {{host}}/graphql
+Content-Type: application/json
+X-REQUEST-TYPE: GraphQL
+
+mutation Login($email: String!, $password: String!, $device: String) {
+  login(email: $email, password: $password, device: $device) {
+    access_token
+    user {
+      id
+      name
+      email
+      email_verified_at
+      created_at
+      updated_at
+    }
+  }
+}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}",
+  "device": "{{device}}"
+}
+
+###
+
+@token = {{login.response.body.$.data.login.access_token}}
+
+### Login with invalid credentials (expects INVALID_CREDENTIALS)
+POST {{host}}/graphql
+Content-Type: application/json
+X-REQUEST-TYPE: GraphQL
+
+mutation Login($email: String!, $password: String!, $device: String) {
+  login(email: $email, password: $password, device: $device) {
+    access_token
+  }
+}
+
+{
+  "email": "{{email}}",
+  "password": "wrong-password",
+  "device": "{{device}}"
+}
+
+###
+
+### Find a user by ID
+POST {{host}}/graphql
 Authorization: Bearer {{token}}
 Content-Type: application/json
 X-REQUEST-TYPE: GraphQL
 
-query user($id: ID ) {
+query User($id: ID) {
   user(id: $id) {
+    id
+    name
+    email
+    email_verified_at
+    created_at
+    updated_at
+  }
+}
+
+{
+  "id": "1"
+}
+
+###
+
+### Find a user by email
+POST {{host}}/graphql
+Authorization: Bearer {{token}}
+Content-Type: application/json
+X-REQUEST-TYPE: GraphQL
+
+query UserByEmail($email: String!) {
+  user(email: $email) {
     id
     name
     email
@@ -15,8 +90,33 @@ query user($id: ID ) {
 }
 
 {
-  "id": 1
+  "email": "{{email}}"
 }
 
+###
 
+### List users with pagination and an optional name filter
+POST {{host}}/graphql
+Authorization: Bearer {{token}}
+Content-Type: application/json
+X-REQUEST-TYPE: GraphQL
 
+query Users($name: String) {
+  users(name: $name, first: 10, page: 1) {
+    data {
+      id
+      name
+      email
+    }
+    paginatorInfo {
+      total
+      perPage
+      currentPage
+      lastPage
+    }
+  }
+}
+
+{
+  "name": "master%"
+}

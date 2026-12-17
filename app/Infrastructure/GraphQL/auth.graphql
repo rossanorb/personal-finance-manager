@@ -6,12 +6,14 @@ type Mutation {
 
       "The password of the user."
       password: String! @rules(apply: ["string"])
+
+      device: String
     ): AuthPayload! @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Mutations\\AuthMutationResolver@login")
 }
 
 type AuthPayload {
     "The access token for the authenticated user."
-    access_token: String!
+    access_token: String! @rename(attribute: "accessToken")
 
     "The authenticated user."
     user: User!

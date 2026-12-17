@@ -27,7 +27,8 @@ The code organization is a monolithic Clean Architecture layout with `Core`, `Do
 - Clean Architecture User slice: domain entity/value object, repository contract, Application use cases/DTOs, Eloquent model/repository, and GraphQL resolver.
 - `users` migration, factory, seeder, and auth provider now use `App\Infrastructure\Database\Eloquent\UserModel`.
 - GraphQL `user` and `users` queries use custom resolvers instead of Lighthouse model directives (unauthenticated; must be guarded or removed before shared deployment).
-- No category, transaction, installment, report, registration, or authentication mutation exists yet.
+- Token authentication is implemented with Laravel Sanctum: the `login` mutation issues a personal access token through `LoginUseCase`, and invalid credentials return `INVALID_CREDENTIALS`.
+- No category, transaction, installment, report, or registration mutation exists yet.
 - `app/Core/` and the rest of the domain modules do not exist yet.
 
 ## Documentation
@@ -40,12 +41,14 @@ The `SDD/` directory is the source of truth:
 | `SDD/System_Purpose.md` | Product purpose, problems, business flows, actors, capabilities, vision, operational context, requirements, and domain model. |
 | `SDD/System_Architecture.md` | Architecture, patterns, rules, conventions, layer boundaries, flows, dependencies, risks, and implementation guidelines. |
 | `SDD/Open_Questions.md` | Assumptions (`A-###`), open questions (`Q-###`), and the decision log. |
+| `SDD/Architecture_Diagram.md` | Mermaid architecture diagram, importable into Whimsical. |
 | `SDD/draf-zero-new-project.txt` | Immutable source brief. |
 | `SDD/draft-zero.txt` | Documentation-generation pattern. |
+| `specs/` | Numbered feature specifications with a feature slug, generated from `SDD/spec-template.md`. |
 
 Local module documentation lives in each relevant directory:
 
-`app/`, `app/Application/`, `app/Domain/`, `app/Http/`, `app/Infrastructure/`, `app/Providers/`, `bootstrap/`, `config/`, `database/`, `docker/`, `app/Infrastructure/GraphQL/`, `public/`, `resources/`, `routes/`, `storage/`, and `tests/`.
+`app/`, `app/Application/`, `app/Domain/`, `app/Http/`, `app/Infrastructure/`, `app/Providers/`, `bootstrap/`, `config/`, `database/`, `docker/`, `app/Infrastructure/GraphQL/`, `public/`, `resources/`, `routes/`, `storage/`, `tests/`, and `plugins/restclient/`.
 
 ## Local development
 
@@ -63,6 +66,8 @@ vendor/bin/pint --test
 ```
 
 The GraphQL endpoint is `/graphql`; GraphiQL is available at `/graphiql` in local development. The health endpoint is `/up`.
+
+Manual GraphQL requests are in `plugins/restclient/user.graphql.http` (VS Code REST Client). Run the `Login` request first so the access token is captured for the remaining requests.
 
 ## Constraints
 

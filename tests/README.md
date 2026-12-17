@@ -13,10 +13,12 @@ Verify application behavior through unit and feature tests and prevent regressio
 - `tests/Unit/ExampleTest.php`: asserts that `true` is true.
 - `tests/Feature/ExampleTest.php`: asserts that `GET /` returns HTTP 200.
 - `tests/Feature/GraphQL/UserQueryTest.php`: covers find by id, find by email, not found, name filtering, and pagination for the User GraphQL queries.
+- `tests/Feature/GraphQL/LoginTest.php`: covers successful login, token persistence, invalid password, and unknown email.
+- `tests/Unit/Application/Auth/LoginUseCaseTest.php`: covers the login use case with in-memory repository, hasher, and token-issuer fakes.
 - `tests/TestCase.php`: base test case extending Laravel's testing test case.
 - `phpunit.xml` defines `Unit` and `Feature` suites, source coverage for `app/`, and testing environment values.
 
-No authentication, authorization, ownership, or algorithm tests exist yet.
+No authorization, ownership, or domain algorithm tests exist yet.
 
 ## Internal & External Dependencies
 
@@ -36,7 +38,8 @@ No authentication, authorization, ownership, or algorithm tests exist yet.
 | Module | Relationship |
 |---|---|
 | `app/` | Covered by the User GraphQL feature tests and the placeholder unit test. |
-| `app/Infrastructure/GraphQL/` | `UserQueryTest` exercises the `user` and `users` operations. |
+| `app/Infrastructure/GraphQL/` | `UserQueryTest` exercises `user`/`users`; `LoginTest` exercises `login`. |
+| `app/Application/Auth/` | `LoginUseCaseTest` exercises the login use case with fakes. |
 | `database/` | Migrations and `UserFactory` are used by `RefreshDatabase` in the GraphQL tests. |
 | `routes/` | The example feature test covers `/`. |
 | `SDD/System_Purpose.md` | Acceptance criteria map to planned tests. |
@@ -54,7 +57,7 @@ No authentication, authorization, ownership, or algorithm tests exist yet.
 1. PHPUnit boots the Laravel test application.
 2. Feature tests send HTTP or GraphQL requests and assert responses and database state.
 3. Unit tests exercise pure logic without a database.
-4. Current results: 7 tests pass, 20 assertions pass.
+4. Current results: 14 tests pass, 34 assertions pass.
 5. PHPUnit cannot write `.phpunit.result.cache` in this workspace due to file ownership.
 
 ## Critical Files
@@ -65,13 +68,15 @@ No authentication, authorization, ownership, or algorithm tests exist yet.
 | `Unit/ExampleTest.php` | Placeholder unit test. |
 | `Feature/ExampleTest.php` | Placeholder feature test for `/`. |
 | `Feature/GraphQL/UserQueryTest.php` | User query feature tests using `RefreshDatabase` and Lighthouse's test helper. |
+| `Feature/GraphQL/LoginTest.php` | Login feature tests, including the `INVALID_CREDENTIALS` error contract. |
+| `Unit/Application/Auth/LoginUseCaseTest.php` | Pure use-case tests with in-memory fakes. |
 | `../phpunit.xml` | Test suites and testing environment. |
 
 ## Technical Notes & Identified Debt
 
-- The suite now covers the User read slice; domain algorithms and authentication remain untested.
+- The suite covers the User read slice and the login flow; domain algorithms and registration remain untested.
 - `RefreshDatabase` and `UserFactory` are used by the GraphQL tests.
-- No authentication, ownership, or algorithm tests exist.
+- No ownership, authorization, or algorithm tests exist.
 - No MySQL test job; SQLite in-memory diverges from MySQL 5.7 (R-002).
 - No CI pipeline runs the tests (R-015).
 - `.phpunit.result.cache` is not writable in this workspace; this is a local environment issue.
