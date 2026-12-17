@@ -2,7 +2,7 @@
 
 ## Module Purpose
 
-Implements the ports defined by Domain and Application and provides delivery adapters. This layer owns framework-specific code: Eloquent, Lighthouse resolvers, pagination, authentication integration, and service providers.
+Implements Domain/Application contracts and provides delivery adapters. Owns framework-specific code: Eloquent, Lighthouse schema/resolvers, Sanctum/Laravel security adapters, and service-provider bindings.
 
 ## Primary Responsibility
 
@@ -10,58 +10,59 @@ Translate between the framework and the application core without owning business
 
 ## Existing Features
 
-- `Database/Eloquent/UserModel.php`: Eloquent `Authenticatable` model on the `users` table, with `HasApiTokens`, factory, casts, fillable, and hidden attributes.
-- `Database/Eloquent/Repositories/EloquentUserRepository.php`: implements `UserRepositoryInterface` and maps rows to `App\Domain\User\Model\User`.
-- `GraphQL/schema.graphql`, `GraphQL/user.graphql`, and `GraphQL/auth.graphql`: Lighthouse schema contract for the User and authentication surfaces.
-- `GraphQL/Resolvers/UserQueryResolver.php`: resolves `user` and `users` through Application use cases.
-- `GraphQL/Resolvers/Mutations/AuthMutationResolver.php`: resolves `login` through `LoginUseCase`.
-- `GraphQL/Errors/InvalidCredentialsError.php`: maps failed authentication to `INVALID_CREDENTIALS`.
-- `Security/LaravelPasswordHasher.php` and `Security/SanctumTokenIssuer.php`: adapters for the Application password/token ports.
-- `Providers/DomainServiceProvider.php`: binds the user repository and the auth ports to their adapters.
-- `Http/`: reserved directory for future HTTP delivery adapters.
+- `Database/Eloquent/UserModel.php` — Eloquent `Authenticatable` model on `users`, uses `HasApiTokens`, `HasFactory`, `Notifiable`; `#[Fillable(['name', 'email', 'password'])]`, `#[Hidden(['password', 'remember_token'])]`; casts `email_verified_at` to `datetime` and `password` to `hashed`; `newFactory()` returns `UserFactory`.
+- `Database/Eloquent/Repositories/EloquentUserRepository.php` — implements `UserRepositoryInterface`; find by id/email, `LIKE` name filter, `orderBy('id')` offset/limit pagination, count, and map to `App\Domain\User\Model\User`.
+- `GraphQL/schema.graphql` — declares `DateTime` scalar (`Nuwave\Lighthouse\Schema\Types\Scalars\DateTime`) and imports `user.graphql` and `auth.graphql`.
+- `GraphQL/user.graphql` — `User` type (`id`, `name`, `email`, `email_verified_at`, `created_at`, `updated_at`), `Query.user(id, email)` with `@rules` + `@field`, `Query.users(name)` with `@paginate(defaultCount: 10, maxCount: 100)`; `@rename` for timestamp fields.
+- `GraphQL/auth.graphql` — `Mutation.login(email, password, device)` with `@rules`, returns `AuthPayload` (`access_token` renamed to `accessToken`, `user`).
+- `GraphQL/Resolvers/Queries/UserQueryResolver.php` — resolves `user`/`users` via `FindUserByIdUseCase`, `FindUserByEmailUseCase`, `ListUsersUseCase`; wraps page DTO in `LengthAwarePaginator`.
+- `GraphQL/Resolvers/Mutations/AuthMutationResolver.php` — resolves `login` via `LoginUseCase`; maps `InvalidCredentialsException` to `InvalidCredentialsError`.
+- `GraphQL/Errors/InvalidCredentialsError.php` — `ClientAware` + `ProvidesExtensions` error with `code = INVALID_CREDENTIALS`.
+- `Security/LaravelPasswordHasher.php` — `Hash::check` implementation of `PasswordHasherInterface`.
+- `Security/SanctumTokenIssuer.php` — loads `UserModel` by id, throws `RuntimeException` if missing, returns `createToken($deviceName)->plainTextToken`.
+- `Providers/DomainServiceProvider.php` — binds `UserRepositoryInterface` → `EloquentUserRepository`, `PasswordHasherInterface` → `LaravelPasswordHasher`, `TokenIssuerInterface` → `SanctumTokenIssuer`.
+- `Http/` — empty placeholder (`.gitkeep`).
 
-No category, transaction, installment, report, or cache adapter exists yet.
+No category, transaction, installment, report, or cache adapter exists.
 
 ## Internal & External Dependencies
 
-- `laravel/framework` — Eloquent, pagination, auth base model, service provider.
-- `laravel/sanctum` — `HasApiTokens` and personal access tokens.
-- `nuwave/lighthouse` — resolver contracts and `ResolveInfo`.
-- `App\Application\User\UseCase` and DTOs.
-- `App\Application\Auth\UseCase`, DTOs, and ports.
-- `App\Domain\User\Repository\UserRepositoryInterface` and `InvalidCredentialsException`.
-- `config/auth.php` points the Eloquent user provider at `UserModel`.
+- `laravel/framework` — Eloquent, pagination, auth base model, service provider, Hash.
+- `laravel/sanctum` — `HasApiTokens`, personal access tokens.
+- `nuwave/lighthouse` — resolver contracts (`ResolveInfo`, `GraphQLContext`), directives, scalars.
+- `graphql/graphql-php` types via Lighthouse error contracts (`ClientAware`, `ProvidesExtensions`).
+- `App\Application\User\*` and `App\Application\Auth\*` use cases, DTOs, ports.
+- `App\Domain\User\Repository\UserRepositoryInterface`, `App\Domain\User\Model\UserId`, `InvalidCredentialsException`.
 
 ## Related Modules
 
 | Module | Relationship |
 |---|---|
-| `app/Domain/` | Defines the contracts implemented here. |
-| `app/Application/` | Defines the use cases called by the GraphQL resolver. |
-| `config/lighthouse.php` | Points `schema_path` at `GraphQL/schema.graphql`. |
-| `database/` | Provides migrations, factory, and seeder for `UserModel`. |
-| `config/` | Configures the auth provider to use `UserModel`. |
+| `app/Domain/` | Defines contracts implemented here. |
+| `app/Application/` | Defines use cases called by GraphQL resolvers. |
+| `config/lighthouse.php` | Sets `schema_path` to `GraphQL/schema.graphql`. |
+| `config/auth.php` | Points Eloquent provider at `UserModel`. |
+| `database/` | Provides migrations, factory, seeder for `UserModel`. |
 | `bootstrap/` | Registers `DomainServiceProvider`. |
-| `tests/Feature/GraphQL/` | Exercises the full adapter path. |
-| `plugins/restclient/` | Manual `.http` requests against the GraphQL endpoint. |
+| `tests/Feature/GraphQL/` | Exercises adapter path end to end. |
+| `plugins/restclient/` | Manual `.http` requests against GraphQL. |
+| `docs/System_Architecture.md` | Global architecture reference. |
 
 ## Entry Points
 
-- `UserQueryResolver::user()` and `UserQueryResolver::users()`.
-- `AuthMutationResolver::login()`.
-- `UserModel` — Eloquent model, Laravel auth provider model, and Sanctum token source.
-- `EloquentUserRepository`, `LaravelPasswordHasher`, and `SanctumTokenIssuer` — port implementations.
+- GraphQL: `UserQueryResolver::user()`, `UserQueryResolver::users()`, `AuthMutationResolver::login()`.
+- `UserModel` — Eloquent model, Laravel auth provider model, Sanctum token source.
+- `EloquentUserRepository`, `LaravelPasswordHasher`, `SanctumTokenIssuer` — port implementations.
 - `DomainServiceProvider::register()`.
 
 ## Key Flows
 
-1. Lighthouse instantiates `UserQueryResolver` through the container.
-2. The resolver calls an Application use case.
-3. The use case calls `UserRepositoryInterface`.
-4. `EloquentUserRepository` queries `UserModel`, filters by name, counts, paginates, and maps rows to domain entities.
-5. The use case maps entities to DTOs; the resolver returns a DTO or wraps page DTOs in `LengthAwarePaginator`.
-6. Lighthouse applies `@rename` for `email_verified_at`, `created_at`, and `updated_at`.
-7. For `login`, `AuthMutationResolver` calls `LoginUseCase`, which verifies the password via `LaravelPasswordHasher` and issues a Sanctum token via `SanctumTokenIssuer`.
+1. Lighthouse instantiates a resolver through the container.
+2. Resolver calls an Application use case.
+3. Use case calls contracts; `EloquentUserRepository` queries `UserModel` and maps rows to domain entities.
+4. Use case maps entities to DTOs; resolver returns DTO or `LengthAwarePaginator`.
+5. Lighthouse applies `@rename` for snake_case fields.
+6. For `login`, `AuthMutationResolver` builds `LoginInputDTO`, calls `LoginUseCase` (hasher + token issuer ports), returns `AuthOutputDTO`; `InvalidCredentialsException` becomes `INVALID_CREDENTIALS`.
 
 ## Critical Files
 
@@ -69,22 +70,22 @@ No category, transaction, installment, report, or cache adapter exists yet.
 |---|---|
 | `Database/Eloquent/UserModel.php` | Eloquent/auth model; table `users`; factory override. |
 | `Database/Eloquent/Repositories/EloquentUserRepository.php` | Repository adapter and domain mapper. |
-| `GraphQL/schema.graphql` | Root Lighthouse schema and domain imports. |
+| `GraphQL/schema.graphql` | Root schema: `DateTime` scalar and imports. |
 | `GraphQL/user.graphql` | User type and query contract. |
-| `GraphQL/auth.graphql` | Login mutation and `AuthPayload` type. |
-| `GraphQL/Resolvers/UserQueryResolver.php` | Delivery adapter for the User queries. |
-| `GraphQL/Resolvers/Mutations/AuthMutationResolver.php` | Delivery adapter for the `login` mutation. |
+| `GraphQL/auth.graphql` | Login mutation and `AuthPayload`. |
+| `GraphQL/Resolvers/Queries/UserQueryResolver.php` | Query delivery adapter. |
+| `GraphQL/Resolvers/Mutations/AuthMutationResolver.php` | `login` delivery adapter. |
 | `GraphQL/Errors/InvalidCredentialsError.php` | `INVALID_CREDENTIALS` error mapping. |
 | `Security/LaravelPasswordHasher.php` | Password verification adapter. |
-| `Security/SanctumTokenIssuer.php` | Sanctum token issuance adapter. |
+| `Security/SanctumTokenIssuer.php` | Token issuance adapter. |
 | `Providers/DomainServiceProvider.php` | Interface bindings. |
 
 ## Technical Notes & Identified Debt
 
-- The `user` and `users` GraphQL queries are unauthenticated; authorization must be added before shared deployment (R-017).
-- `app/Http/Controllers/Controller.php` is still in the scaffold location rather than `app/Infrastructure/Http/`; the Infrastructure `Http/` directory remains a placeholder.
-- The repository reads the hashed password into the domain entity but the DTO never exposes it.
-- `UserModel` relies on `UserFactory` and `config/auth.php`; both were updated to the new namespace.
-- Tokens are stored in `personal_access_tokens`; there is no revoke endpoint yet.
-- No PHPStan/PHPArkitect boundary checks exist; manual review enforces the dependency rule.
-- There is no `Core` shared kernel yet.
+- `user`/`users` queries are unauthenticated; authorization must be added before shared deployment.
+- Login-issued tokens are not enforced on any GraphQL field; no `@guard` and no Sanctum guard wired to resolvers.
+- Tokens are stored in `personal_access_tokens` with no expiry configured (`config/sanctum.php` `expiration = null`) and no revocation endpoint.
+- `SanctumTokenIssuer` couples directly to `UserModel` instead of the repository contract and throws generic `RuntimeException` when the user row is missing.
+- Repository reads the hashed password into the domain entity; DTO never exposes it.
+- No PHPStan/PHPArkitect boundary checks exist; no `Core` shared kernel.
+- `config/lighthouse.php` namespace defaults point to non-existent `App\GraphQL\*` paths; current schema uses fully-qualified resolver names.

@@ -2,41 +2,41 @@
 
 ## Module Purpose
 
-Contains the HTTP delivery layer inherited from the Laravel scaffold. In the target architecture, HTTP controllers, form requests, and presenters belong to `app/Infrastructure/Http`, and GraphQL delivery adapters belong to the Infrastructure layer.
+Contains the HTTP delivery scaffold inherited from Laravel. It is not used by the current GraphQL API; `app/Infrastructure/Http/` is an empty placeholder for future HTTP delivery adapters.
 
 ## Primary Responsibility
 
-Transport-level request handling: HTTP controllers, middleware, form requests, and response presenters.
+Transport-level HTTP primitives (currently just an abstract base controller).
 
 ## Existing Features
 
-- `app/Http/Controllers/Controller.php`: an abstract base controller with no behavior.
+- `app/Http/Controllers/Controller.php` — abstract base controller with no behavior.
 - No concrete controller, middleware, form request, or presenter exists.
-- Domain HTTP routes are not implemented. The only web route is a closure in `routes/web.php`.
+- No application route uses this directory. The only web route is a closure in `routes/web.php`.
 
 ## Internal & External Dependencies
 
-- `laravel/framework` for the base controller and future HTTP primitives.
-- No application, domain, or infrastructure classes depend on this directory today.
+- `laravel/framework` (base controller inheritance not used directly; class has no imports).
+- No application, domain, or infrastructure class depends on this directory.
 - GraphQL requests are handled by Lighthouse package classes, not by this directory.
 
 ## Related Modules
 
 | Module | Relationship |
 |---|---|
-| `routes/` | Defines the web route and framework/package routes. |
+| `routes/` | Defines the web route and package/framework routes. |
 | `app/Infrastructure/GraphQL/` | Handles the domain API independently of this directory. |
-| `app/Providers/` | Registers providers, not controllers, at present. |
-| `SDD/System_Architecture.md` | Defines the target `Infrastructure/Http` placement. |
+| `app/Providers/` | Registers providers; no controllers referenced. |
+| `docs/System_Architecture.md` | Global architecture reference. |
 
 ## Entry Points
 
-- `App\Http\Controllers\Controller` is autoloadable but not referenced by any route.
+- `App\Http\Controllers\Controller` — autoloadable but not referenced by any route or class.
 - No controller action is reachable over HTTP.
 
 ## Key Flows
 
-No application flow uses this directory. The current `/` route uses a closure, and `/graphql` is handled by Lighthouse.
+No application flow uses this directory. `/` uses a route closure; `/graphql` is handled by Lighthouse.
 
 ## Critical Files
 
@@ -46,8 +46,6 @@ No application flow uses this directory. The current `/` route uses a closure, a
 
 ## Technical Notes & Identified Debt
 
-- The directory is unused scaffold code.
-- The target Clean Architecture layout places HTTP delivery under `app/Infrastructure/Http/`.
+- Unused scaffold code; candidate for removal or relocation once HTTP delivery is needed.
 - No controller tests exist.
-- GraphQL resolvers must remain thin delivery adapters and must not contain business logic; no custom resolver exists yet.
-- Authentication middleware, CSRF/CORS configuration, and rate limiting are not implemented pending Q-001, Q-010, and Q-014.
+- Authentication middleware, CSRF/CORS configuration, and rate limiting are not configured in the application; only the framework default JSON exception condition exists in `bootstrap/app.php`.

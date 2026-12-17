@@ -2,38 +2,38 @@
 
 ## Module Purpose
 
-Contains the Laravel/Vite frontend scaffold: a Blade welcome view and CSS/JavaScript entry points. It is not the product UI; the MVP is API-only.
+Contains the Laravel/Vite frontend scaffold: a Blade welcome view and CSS/JavaScript entry points. It is not a product UI; the current API surface is GraphQL-only.
 
 ## Primary Responsibility
 
-Provide the default asset pipeline and the framework welcome page.
+Provide the default asset build configuration and the framework welcome page.
 
 ## Existing Features
 
 - `views/welcome.blade.php`: default Laravel welcome page.
 - `css/app.css`: Tailwind CSS entry point.
 - `js/app.js`: default JavaScript entry point.
-- Vite/Tailwind build configuration in `vite.config.js`.
-- Bunny font integration for Instrument Sans in the Vite configuration.
+- Vite/Tailwind build configuration in `vite.config.js` (repo root), including the Bunny font for Instrument Sans.
+- `package.json` scripts: `dev` (`vite`) and `build` (`vite build`).
 
 No product screens, components, or client application exist.
 
 ## Internal & External Dependencies
 
-- `vite` 8 and `laravel-vite-plugin` 3.
-- `tailwindcss` 4 and `@tailwindcss/vite`.
-- `routes/web.php` renders `welcome`.
+- `vite` ^8, `laravel-vite-plugin` ^3 (devDependencies).
+- `tailwindcss` ^4 and `@tailwindcss/vite` ^4.
+- `routes/web.php` renders the `welcome` view.
 - `package.json` and `vite.config.js` at the repository root.
-- `public/build` is the Vite output directory (gitignored).
+- `public/build` is the Vite output directory (not present; Git-ignored by default).
 
 ## Related Modules
 
 | Module | Relationship |
 |---|---|
-| `routes/` | `/` returns the welcome view. |
-| `public/` | Receives built assets. |
-| `package.json` | Declares build scripts and dependencies. |
-| `SDD/System_Purpose.md` | Defines the API-only MVP scope (A-001). |
+| `routes/` | `GET /` returns the `welcome` view. |
+| `public/` | Destination for built assets. |
+| `package.json` | Declares scripts and frontend dependencies. |
+| `docker/` | Installs Node/npm in the app image. |
 
 ## Entry Points
 
@@ -44,8 +44,8 @@ No product screens, components, or client application exist.
 ## Key Flows
 
 1. `GET /` renders the Blade welcome view.
-2. Vite serves or builds the CSS and JavaScript entries.
-3. No client calls the GraphQL API.
+2. Vite serves or builds the CSS/JavaScript entries.
+3. No client calls the GraphQL API; GraphiQL is the interactive development client.
 
 ## Critical Files
 
@@ -57,8 +57,7 @@ No product screens, components, or client application exist.
 
 ## Technical Notes & Identified Debt
 
-- This is scaffold code, not product scope (A-001).
-- The MVP is API-only; GraphiQL is the only interactive client in development.
-- If a first-party client is added, Q-010 determines stack, origin, authentication, and CORS.
-- The welcome route and view can be removed when the API-only scope is confirmed.
-- No accessibility or UI tests exist because there is no product UI.
+- The view and asset entries are scaffold code, not product functionality.
+- The welcome route/view can be removed if only the API is retained.
+- No built assets or `public/storage` link exist.
+- No UI or accessibility tests exist because there is no product UI.

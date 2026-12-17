@@ -2,37 +2,40 @@
 
 ## Module Purpose
 
-Contains Laravel framework configuration. All environment variable access MUST pass through this directory; application code uses `config()`.
+Contains Laravel framework and package configuration files. Application code reads runtime configuration through `config()`; environment variable access belongs here.
 
 ## Primary Responsibility
 
-Define runtime configuration for application, authentication, cache, database, filesystem, logging, mail, Octane, queues, services, and sessions.
+Define runtime configuration for application, authentication, cache, database, filesystems, GraphQL, hashing, logging, mail, Octane, queues, Sanctum, services, and sessions.
 
 ## Existing Features
 
 | File | Current configuration |
 |---|---|
 | `app.php` | Default application name, environment, debug, URL, timezone, locale, encryption key, and maintenance settings. |
-| `auth.php` | Session guard `web`; Eloquent user provider using `App\Infrastructure\Database\Eloquent\UserModel` by default; password reset table `password_reset_tokens`; password timeout 10800 seconds. |
-| `cache.php` | Default store from `CACHE_STORE` (fallback `database`); array, database, file, storage, memcached, Redis, DynamoDB, and Octane stores defined. |
-| `database.php` | Default connection from `DB_CONNECTION`; SQLite, MySQL, MariaDB, PostgreSQL, SQL Server connections; Redis default database 0 and cache database 1 with application prefix. |
+| `auth.php` | Session guard `web`; Eloquent provider using `App\Infrastructure\Database\Eloquent\UserModel`; password reset table `password_reset_tokens`; password timeout 10800 seconds. |
+| `cache.php` | Default store from `CACHE_STORE` (fallback `database`); array, database, file, storage, memcached, Redis, DynamoDB, and Octane stores. |
+| `database.php` | Default connection from `DB_CONNECTION`; SQLite, MySQL, MariaDB, PostgreSQL, SQL Server; Redis databases 0/1 with application prefix. |
 | `filesystems.php` | Local and public disks plus S3 driver configuration. |
-| `logging.php` | `stack` channel with a `single` file channel and standard drivers. |
-| `mail.php` | Default mailer from `MAIL_MAILER`; current `.env.example` uses the `log` driver. |
-| `octane.php` | Server selection, HTTPS, listeners, warm/flush bindings, Swoole tables, cache table, watch paths, garbage collection, execution time, state file, and RoadRunner options. |
-| `queue.php` | Default connection from `QUEUE_CONNECTION`; sync, database, beanstalkd, SQS, Redis, deferred, background, and failover connections; batching and failed-job settings. |
-| `services.php` | Third-party service credentials (Postmark, Resend, SES, Slack). None are used by the MVP. |
-| `session.php` | Session driver, lifetime 120 minutes, encryption, files path, connection/table, cache store, lottery, cookie, secure/HTTP-only/SameSite settings, and JSON serialization. |
+| `lighthouse.php` | Published Lighthouse config: HTTP route (default `/graphql`), `schema_path` set to `app/Infrastructure/GraphQL/schema.graphql`, `guards = null`, depth/complexity disabled, introspection enabled unless `LIGHTHOUSE_SECURITY_DISABLE_INTROSPECTION=true`; namespace defaults still reference `App\GraphQL\*`. |
+| `logging.php` | `stack` channel with single file channel and standard drivers. |
+| `mail.php` | Default mailer from `MAIL_MAILER`; `.env.example` uses `log`. |
+| `octane.php` | Server selection, HTTPS, listeners, warm/flush bindings, Swoole tables, cache table, watch paths, garbage collection, execution time, state file, and RoadRunner options; default server `roadrunner` while `.env.example` sets `OCTANE_SERVER=swoole`. |
+| `queue.php` | Default connection from `QUEUE_CONNECTION` (fallback `database`); sync, database, SQS, Redis, deferred, background, failover; batching and failed-job settings. |
+| `sanctum.php` | Stateful domains defaults, `guard = ['web']`, `expiration = null`, token prefix from `SANCTUM_TOKEN_PREFIX` (empty), middleware and cookie settings. |
+| `services.php` | Third-party service credentials (Postmark, Resend, SES, Slack); none referenced by application code. |
+| `session.php` | Driver, 120-minute lifetime, encryption, path, connection/table, cache store, lottery, cookie settings, JSON serialization. |
 
-`lighthouse.php` is published; `schema_path` points at `app/Infrastructure/GraphQL/schema.graphql`.
+Note: `config/hashing.php` and `config/view.php` are not published; framework defaults apply.
 
 ## Internal & External Dependencies
 
 - `laravel/framework`.
 - `laravel/octane` for `octane.php`.
+- `laravel/sanctum` for `sanctum.php`.
 - `nuwave/lighthouse` reads `config/lighthouse.php`.
 - Environment variables from `.env` / `.env.example`.
-- `App\Infrastructure\Database\Eloquent\UserModel` is referenced by `auth.php`.
+- `App\Infrastructure\Database\Eloquent\UserModel` referenced by `auth.php`.
 
 ## Related Modules
 
@@ -40,22 +43,24 @@ Define runtime configuration for application, authentication, cache, database, f
 |---|---|
 | `app/` | Reads configuration through the framework. |
 | `app/Infrastructure/GraphQL/` | Schema path and GraphQL runtime settings are governed by `lighthouse.php`. |
-| `database/` | Connections and Redis databases. |
-| `docker/` | Provides environment values at runtime. |
+| `app/Infrastructure/Security/` | Token behavior is governed by `sanctum.php`; hash verification by framework hashing defaults. |
+| `database/` | Database connections and Redis databases. |
+| `docker/` | Supplies environment values at runtime. |
 | `tests/` | `phpunit.xml` overrides environment values for testing. |
 
 ## Entry Points
 
-- Laravel's `config()` helper and configuration repository.
+- Laravel `config()` helper and configuration repository.
 - Environment loading during bootstrap.
 - `php artisan config:cache`, `config:clear`, and `optimize:clear`.
+- `php artisan lighthouse:cache` / `lighthouse:clear-cache` for the schema cache.
 
 ## Key Flows
 
 1. Laravel loads environment variables.
 2. Configuration files resolve values.
-3. Services read configuration through `config()`.
-4. In production, configuration is cached; after changes, caches are cleared and Octane is reloaded.
+3. Services (auth, database, Lighthouse, Sanctum, Octane) read configuration through `config()`.
+4. In optimized deployments, configuration is cached; caches are cleared and Octane reloaded after changes.
 
 ## Critical Files
 
@@ -63,17 +68,19 @@ Define runtime configuration for application, authentication, cache, database, f
 |---|---|
 | `auth.php` | Session guard and Eloquent user provider. |
 | `database.php` | MySQL, SQLite, and Redis connection definitions. |
-| `octane.php` | Swoole runtime and state-reset configuration. |
-| `session.php` | Redis session driver and cookie security settings. |
-| `queue.php` | Redis queue configuration with no worker. |
-| `lighthouse.php` | GraphQL route, schema path, cache, and runtime defaults. |
+| `lighthouse.php` | GraphQL route, schema path, cache, auth guards, and security limits. |
+| `sanctum.php` | Sanctum guards, token expiration (`null`), and stateful domains. |
+| `octane.php` | Swoole/RoadRunner runtime and state-reset configuration. |
+| `session.php` | Session driver and cookie security settings. |
+| `queue.php` | Queue connection settings; no worker runs. |
 
 ## Technical Notes & Identified Debt
 
-- `APP_TIMEZONE` is not configured; the business-day boundary is unresolved (A-030, Q-003).
-- `octane.php` defaults the server to `roadrunner`, while `.env.example` sets `OCTANE_SERVER=swoole`; the effective server depends on the environment.
-- `cache.php` falls back to `database` and `session.php` falls back to `database`, but the example environment selects Redis for both.
-- `queue.php` falls back to `database` and the example selects Redis; no worker runs.
-- GraphQL depth, complexity, and introspection settings in `config/lighthouse.php` still follow package defaults until tuned.
-- No custom configuration for money, periods, or domain limits exists; such values SHOULD live in configuration once specified.
-- Application code MUST NOT call `env()` directly outside this directory.
+- `APP_TIMEZONE` is not set in `.env.example`; the framework default applies.
+- `octane.php` defaults to `roadrunner`, while the Docker entrypoint explicitly starts Swoole and `.env.example` sets `OCTANE_SERVER=swoole`.
+- `.env.example` commits a concrete `APP_KEY` and database credentials (`root`/`102030`), and `docker-compose.yml` hard-codes the MySQL root password; these values must not be reused in shared environments.
+- `auth.php` defines only the `web` session guard; no `sanctum` guard is listed there, and Lighthouse `guards` is `null`.
+- `sanctum.expiration` is `null`, so issued tokens do not expire.
+- `lighthouse.namespaces` still default to `App\GraphQL\*` even though resolvers live under `App\Infrastructure\GraphQL`; schema directives use fully-qualified resolver class names, avoiding runtime failure.
+- GraphQL query depth and complexity limits are disabled; introspection is enabled by default.
+- Queue connection points to Redis in `.env.example`, but no worker service exists.

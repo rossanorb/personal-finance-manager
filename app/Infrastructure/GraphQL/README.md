@@ -2,91 +2,91 @@
 
 ## Module Purpose
 
-Owns the GraphQL delivery adapter: Lighthouse schema files and custom resolvers. The schema is the external domain API contract; resolvers translate GraphQL operations into Application use cases.
+Owns the GraphQL delivery adapter: Lighthouse schema files, custom resolvers, and client-safe error mapping. The schema is the external API contract; resolvers translate GraphQL operations into Application use cases.
 
 ## Primary Responsibility
 
-Declare GraphQL scalars, types, inputs, queries, and mutations, and keep custom resolvers thin. Business rules stay in Application and Domain.
+Declare GraphQL scalars and types and keep custom resolvers thin. Business rules stay in Application and Domain.
 
 ## Existing Features
 
 - `schema.graphql`:
-  - Declares the `DateTime` scalar backed by `Nuwave\Lighthouse\Schema\Types\Scalars\DateTime`.
+  - Declares `DateTime` scalar backed by `Nuwave\Lighthouse\Schema\Types\Scalars\DateTime`.
   - Imports `user.graphql` and `auth.graphql`.
 - `user.graphql`:
-  - `Query.user(id, email)`: finds one user by primary key or email using `@rules` and a custom resolver.
-  - `Query.users(name)`: paginated user list with an optional `LIKE` name filter using a custom `@paginate` resolver.
+  - `Query.user(id, email)`: `id` and `email` mutually exclusive, one required; email validated; custom resolver via `@field`.
+  - `Query.users(name)`: paginated user list with optional `LIKE` name filter via `@paginate(defaultCount: 10, maxCount: 100, resolver: ...)`.
   - `User` type: `id`, `name`, `email`, `email_verified_at`, `created_at`, `updated_at`.
-  - The three snake_case timestamp fields use `@rename` to read the camelCase properties of `UserOutputDTO`.
+  - Snake_case timestamp fields use `@rename` to read camelCase `UserOutputDTO` properties.
 - `auth.graphql`:
-  - `Mutation.login(email, password, device)`: authenticates a user and returns an `AuthPayload`.
-  - `AuthPayload`: `access_token` (renamed to the `accessToken` DTO property) and `user`.
-- `Resolvers/UserQueryResolver.php`: resolves `user` and `users` through Application use cases.
-- `Resolvers/Mutations/AuthMutationResolver.php`: resolves `login` through `LoginUseCase` and maps invalid credentials to `INVALID_CREDENTIALS`.
-- `Errors/InvalidCredentialsError.php`: client-safe GraphQL error carrying the `INVALID_CREDENTIALS` extension code.
+  - `Mutation.login(email, password, device)`: validates email/string; returns `AuthPayload`.
+  - `AuthPayload`: `access_token` (renamed to `accessToken`), `user`.
+- `Resolvers/Queries/UserQueryResolver.php`: resolves `user` and `users` through Application use cases; returns DTO or `LengthAwarePaginator`.
+- `Resolvers/Mutations/AuthMutationResolver.php`: resolves `login` through `LoginUseCase`; catches `InvalidCredentialsException` and throws `InvalidCredentialsError`.
+- `Errors/InvalidCredentialsError.php`: `ClientAware` error with `isClientSafe(): true` and `extensions.code = INVALID_CREDENTIALS`.
 
-No `me` query, logout mutation, registration, or domain types exist.
+No `me` query, logout mutation, registration, or financial domain types exist.
 
 ## Internal & External Dependencies
 
-- `nuwave/lighthouse` — GraphQL server, directives, scalars, and schema loading.
+- `nuwave/lighthouse` — GraphQL server, directives (`@field`, `@paginate`, `@rules`, `@rename`), scalars, schema loading, `ResolveInfo`, `GraphQLContext`.
+- `graphql/graphql-php` — `ClientAware`, `ProvidesExtensions` error contracts.
 - `mll-lab/laravel-graphiql` (dev) — `/graphiql` explorer route.
-- `laravel/sanctum` — personal access token issuance used by `login`.
-- `App\Application\User\UseCase` — use cases called by the user resolver.
-- `App\Application\Auth\UseCase` — login use case and password/token ports.
-- `config/lighthouse.php` — published; `schema_path` points at this directory.
+- `laravel/sanctum` — personal access token issuance indirectly via `LoginUseCase`/`SanctumTokenIssuer`.
+- `App\Application\User\UseCase`, `App\Application\User\DTO`.
+- `App\Application\Auth\UseCase`, `App\Application\Auth\DTO`, `App\Domain\User\Exception\InvalidCredentialsException`.
+- `config/lighthouse.php` — `schema_path` points at this directory.
 
 ## Related Modules
 
 | Module | Relationship |
 |---|---|
-| `app/Application/User/` | Provides the use cases invoked by the resolver. |
-| `app/Domain/User/` | Defines the data returned through the User DTOs. |
+| `app/Application/User/` | Provides use cases invoked by `UserQueryResolver`. |
+| `app/Application/Auth/` | Provides `LoginUseCase` invoked by `AuthMutationResolver`. |
+| `app/Domain/User/` | Supplies entities/exceptions used indirectly via Application. |
 | `routes/` | Lighthouse registers `/graphql`; GraphiQL registers `/graphiql`. |
-| `database/` | Provides the `users` and `personal_access_tokens` tables. |
-| `plugins/restclient/` | Manual `.http` requests for the current GraphQL operations. |
-| `SDD/System_Architecture.md` | Defines the target GraphQL architecture and naming conventions. |
-| `SDD/System_Purpose.md` | Defines the planned operation surface. |
+| `database/` | Provides `users` and `personal_access_tokens` tables. |
+| `plugins/restclient/` | Manual `.http` requests for current GraphQL operations. |
+| `docs/System_Architecture.md` | Global architecture reference. |
 
 ## Entry Points
 
-- `POST /graphql` (also `GET`/`HEAD`) — Lighthouse `GraphQLController`.
-- `GET /graphiql` — GraphiQL explorer in development.
-- `schema.graphql` is the root schema imported by Lighthouse via `config('lighthouse.schema_path')`.
-- `UserQueryResolver::user()` and `UserQueryResolver::users()`.
-- `AuthMutationResolver::login()`.
+- `GET|POST|HEAD /graphql` — Lighthouse `GraphQLController`.
+- `GET|HEAD /graphiql` — GraphiQL explorer (dev).
+- Root schema: `app/Infrastructure/GraphQL/schema.graphql` via `config('lighthouse.schema_path')`.
+- `UserQueryResolver::user()`, `UserQueryResolver::users()`, `AuthMutationResolver::login()`.
 
 ## Key Flows
 
-1. A client sends a GraphQL document to `/graphql`.
-2. Lighthouse parses and validates it against the schema.
-3. `@field` and `@paginate` instantiate `UserQueryResolver` through the container.
-4. The resolver calls the matching Application use case.
-5. The use case reads through `UserRepositoryInterface`; the Eloquent adapter maps rows to domain entities and DTOs.
-6. Lighthouse serializes the DTO properties, applying `@rename` where the schema uses snake_case.
-7. No authorization check runs yet.
-8. `AuthMutationResolver` builds a `LoginInputDTO`, calls `LoginUseCase`, and returns an `AuthOutputDTO`; `InvalidCredentialsException` becomes an `INVALID_CREDENTIALS` GraphQL error.
+1. Client sends a GraphQL document to `/graphql`.
+2. Lighthouse parses/validates it against the schema and applies `@rules`.
+3. `@field`/`@paginate` instantiate the resolver through the container.
+4. Resolver builds DTOs/arguments and calls the matching use case.
+5. Use case reads through contracts; Infrastructure adapters map rows to entities/DTOs.
+6. Lighthouse serializes DTO properties, applying `@rename` where the schema uses snake_case.
+7. No authorization check runs on any field today.
+8. `AuthMutationResolver` calls `LoginUseCase`; invalid credentials become an `INVALID_CREDENTIALS` GraphQL error.
 
 ## Critical Files
 
 | File | Summary |
 |---|---|
-| `schema.graphql` | Root schema: `DateTime` scalar and domain file imports. |
-| `user.graphql` | `User` type, unauthenticated `user`/`users` queries, custom resolver wiring, and field renames. |
+| `schema.graphql` | Root schema: `DateTime` scalar and imports. |
+| `user.graphql` | `User` type, `user`/`users` queries, custom resolver wiring, field renames. |
 | `auth.graphql` | `login` mutation and `AuthPayload` type. |
-| `Resolvers/UserQueryResolver.php` | Delivery adapter for the User queries. |
-| `Resolvers/Mutations/AuthMutationResolver.php` | Delivery adapter for the `login` mutation. |
+| `Resolvers/Queries/UserQueryResolver.php` | Delivery adapter for user queries. |
+| `Resolvers/Mutations/AuthMutationResolver.php` | Delivery adapter for `login`. |
 | `Errors/InvalidCredentialsError.php` | `INVALID_CREDENTIALS` GraphQL error mapping. |
 
 ## Technical Notes & Identified Debt
 
-- The `user` and `users` queries expose email addresses without authentication (R-017, AR-025). They MUST be guarded or removed before shared deployment.
-- `users` defaults to 10 items and caps requests at 100 through the directive (`defaultCount: 10`, `maxCount: 100`).
-- The resolver returns `LengthAwarePaginator`; `paginatorInfo` is available when requested.
-- The `name` filter passes SQL `LIKE` wildcards through unchanged, matching the schema description.
-- `login` is the only mutation; `AuthPayload` is the only payload. No domain schema files exist.
-- The `user` and `users` queries do not require the login token yet; a Sanctum guard must be added before enforcing it (R-017).
-- GraphQL depth, complexity, and introspection behavior remain package defaults until configured further in `config/lighthouse.php`.
-- The planned domain files (`category.graphql`, `transaction.graphql`, `installment.graphql`, `report.graphql`) do not exist.
-- Resolvers must remain thin delivery adapters and must not query Eloquent directly; `UserQueryResolver` follows this rule.
-- Schema naming MUST follow the conventions in `SDD/System_Architecture.md` §4.4.
+- `user` and `users` expose account data (including email) without authentication; guard or remove before shared deployment.
+- Login-issued tokens are not required or validated by any query; no `@guard` directive exists and no Sanctum guard is wired to Lighthouse fields.
+- `login` has no rate limiting/throttling.
+- `users` defaults to 10 items and caps at 100 through `@paginate`; the resolver also relies on `ListUsersUseCase` clamping to 100.
+- `name` filter passes SQL `LIKE` wildcards (`%`, `_`) through unchanged, matching the schema description.
+- `login` is the only mutation; `AuthPayload` is the only payload; `User` is the only object type besides payload.
+- GraphQL depth, complexity, and introspection remain package defaults (`max_query_depth`/`max_query_complexity` disabled; introspection enabled unless env disables it).
+- No domain schema files exist for categories, transactions, installments, or reports.
+- Resolvers remain thin and do not query Eloquent directly.
+- `config/lighthouse.php` `namespaces` still point at non-existent `App\GraphQL\*` paths; resolvers use fully-qualified names in directives, so this is a convention inconsistency rather than a failure.
