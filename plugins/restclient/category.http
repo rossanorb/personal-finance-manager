@@ -4,28 +4,22 @@
 @device = rest-client
 @origin = http://localhost:5173
 
+# GraphQL requests must send a JSON object with "query" and "variables".
+# The REST client used here does not transform an X-REQUEST-TYPE: GraphQL body,
+# so the query is kept on a single line inside the JSON string.
+
 ### Token-based authentication (run this first)
 # @name login
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Login($email: String!, $password: String!, $device: String) {
-  login(email: $email, password: $password, device: $device) {
-    access_token
-    user {
-      id
-      name
-      email
-      email_verified_at
-    }
-  }
-}
 
 {
-  "email": "{{email}}",
-  "password": "{{password}}",
-  "device": "{{device}}"
+  "query": "mutation Login($email: String!, $password: String!, $device: String) { login(email: $email, password: $password, device: $device) { access_token user { id name email email_verified_at } } }",
+  "variables": {
+    "email": "{{email}}",
+    "password": "{{password}}",
+    "device": "{{device}}"
+  }
 }
 
 ###
@@ -36,32 +30,15 @@ mutation Login($email: String!, $password: String!, $device: String) {
 POST {{host}}/graphql
 Content-Type: application/json
 Authorization: Bearer {{token}}
-X-REQUEST-TYPE: GraphQL
-
-mutation createCategory(
-  $name: String!,
-  $type: CategoryType!,
-  $is_fixed: Boolean!,
-  $description: String
-) {
-  createCategory(
-    name: $name,
-    type: $type,
-    is_fixed: $is_fixed,
-    description: $description
-  ) {
-    name
-    type
-    is_fixed
-    description
-  }
-}
 
 {
-  "name": "Supermarket",
-  "type": "EXPENSE",
-  "is_fixed": false,
-  "description": "Grocery shopping"
+  "query": "mutation createCategory($name: String!, $type: CategoryType!, $is_fixed: Boolean!, $description: String) { createCategory(name: $name, type: $type, is_fixed: $is_fixed, description: $description) { name type is_fixed description } }",
+  "variables": {
+    "name": "Supermarket",
+    "type": "EXPENSE",
+    "is_fixed": false,
+    "description": "Grocery shopping"
+  }
 }
 
 ###
@@ -69,32 +46,15 @@ mutation createCategory(
 ### Create a category without credentials (expects UNAUTHENTICATED)
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation createCategory(
-  $name: String!,
-  $type: CategoryType!,
-  $is_fixed: Boolean!,
-  $description: String
-) {
-  createCategory(
-    name: $name,
-    type: $type,
-    is_fixed: $is_fixed,
-    description: $description
-  ) {
-    name
-    type
-    is_fixed
-    description
-  }
-}
 
 {
-  "name": "Supermarket",
-  "type": "EXPENSE",
-  "is_fixed": false,
-  "description": "Grocery shopping"
+  "query": "mutation createCategory($name: String!, $type: CategoryType!, $is_fixed: Boolean!, $description: String) { createCategory(name: $name, type: $type, is_fixed: $is_fixed, description: $description) { name type is_fixed description } }",
+  "variables": {
+    "name": "Supermarket",
+    "type": "EXPENSE",
+    "is_fixed": false,
+    "description": "Grocery shopping"
+  }
 }
 
 ###
@@ -103,32 +63,15 @@ mutation createCategory(
 POST {{host}}/graphql
 Content-Type: application/json
 Authorization: Bearer invalid-token
-X-REQUEST-TYPE: GraphQL
-
-mutation createCategory(
-  $name: String!,
-  $type: CategoryType!,
-  $is_fixed: Boolean!,
-  $description: String
-) {
-  createCategory(
-    name: $name,
-    type: $type,
-    is_fixed: $is_fixed,
-    description: $description
-  ) {
-    name
-    type
-    is_fixed
-    description
-  }
-}
 
 {
-  "name": "Supermarket",
-  "type": "EXPENSE",
-  "is_fixed": false,
-  "description": "Grocery shopping"
+  "query": "mutation createCategory($name: String!, $type: CategoryType!, $is_fixed: Boolean!, $description: String) { createCategory(name: $name, type: $type, is_fixed: $is_fixed, description: $description) { name type is_fixed description } }",
+  "variables": {
+    "name": "Supermarket",
+    "type": "EXPENSE",
+    "is_fixed": false,
+    "description": "Grocery shopping"
+  }
 }
 
 ###
@@ -138,32 +81,15 @@ POST {{host}}/graphql
 Content-Type: application/json
 Origin: {{origin}}
 Authorization: Bearer {{token}}
-X-REQUEST-TYPE: GraphQL
-
-mutation createCategory(
-  $name: String!,
-  $type: CategoryType!,
-  $is_fixed: Boolean!,
-  $description: String
-) {
-  createCategory(
-    name: $name,
-    type: $type,
-    is_fixed: $is_fixed,
-    description: $description
-  ) {
-    name
-    type
-    is_fixed
-    description
-  }
-}
 
 {
-  "name": "Supermarket",
-  "type": "EXPENSE",
-  "is_fixed": false,
-  "description": "Grocery shopping"
+  "query": "mutation createCategory($name: String!, $type: CategoryType!, $is_fixed: Boolean!, $description: String) { createCategory(name: $name, type: $type, is_fixed: $is_fixed, description: $description) { name type is_fixed description } }",
+  "variables": {
+    "name": "Supermarket",
+    "type": "EXPENSE",
+    "is_fixed": false,
+    "description": "Grocery shopping"
+  }
 }
 
 ###

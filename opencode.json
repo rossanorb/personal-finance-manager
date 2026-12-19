@@ -3,11 +3,5 @@
   "skills": {
     "paths": [".agents/skills"]
   },
-  "mcp": {
-    "restclient": {
-      "type": "local",
-      "command": ["npx", "-y", "@vscode-restclient/cli", "mcp"],
-      "enabled": true
-    }
-  }
+  "mcp": {}
 }

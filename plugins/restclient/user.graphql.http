@@ -1,6 +1,6 @@
 @host = http://localhost:8000
 @email = master@master.com
-@password = 102030
+@password = pfM@37195
 @device = rest-client
 
 @newName = New User
@@ -12,39 +12,30 @@
 @verificationToken = paste-verification-token-from-email
 @resetToken = paste-reset-token-from-email
 
+# GraphQL requests must send a JSON object with "query" and "variables".
+# The REST client used here does not transform an X-REQUEST-TYPE: GraphQL body,
+# so the query is kept on a single line inside the JSON string.
+
 ### Health check
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
 
-query Health {
-  health
+{
+  "query": "query Health { health }"
 }
 
 ### Login with the seeded master user (run this first)
 # @name login
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Login($email: String!, $password: String!, $device: String) {
-  login(email: $email, password: $password, device: $device) {
-    access_token
-    user {
-      id
-      name
-      email
-      email_verified_at
-      created_at
-      updated_at
-    }
-  }
-}
 
 {
-  "email": "{{email}}",
-  "password": "{{password}}",
-  "device": "{{device}}"
+  "query": "mutation Login($email: String!, $password: String!, $device: String) { login(email: $email, password: $password, device: $device) { access_token user { id name email email_verified_at created_at updated_at } } }",
+  "variables": {
+    "email": "{{email}}",
+    "password": "{{password}}",
+    "device": "{{device}}"
+  }
 }
 
 ###
@@ -54,18 +45,14 @@ mutation Login($email: String!, $password: String!, $device: String) {
 ### Login with invalid credentials (expects INVALID_CREDENTIALS)
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Login($email: String!, $password: String!, $device: String) {
-  login(email: $email, password: $password, device: $device) {
-    access_token
-  }
-}
 
 {
-  "email": "{{email}}",
-  "password": "wrong-password",
-  "device": "{{device}}"
+  "query": "mutation Login($email: String!, $password: String!, $device: String) { login(email: $email, password: $password, device: $device) { access_token } }",
+  "variables": {
+    "email": "{{email}}",
+    "password": "wrong-password",
+    "device": "{{device}}"
+  }
 }
 
 ###
@@ -74,23 +61,14 @@ mutation Login($email: String!, $password: String!, $device: String) {
 # @name register
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Register($name: String!, $email: String!, $password: String!) {
-  register(name: $name, email: $email, password: $password) {
-    id
-    name
-    email
-    email_verified_at
-    created_at
-    updated_at
-  }
-}
 
 {
-  "name": "{{newName}}",
-  "email": "{{newEmail}}",
-  "password": "{{newPassword}}"
+  "query": "mutation Register($name: String!, $email: String!, $password: String!) { register(name: $name, email: $email, password: $password) { id name email email_verified_at created_at updated_at } }",
+  "variables": {
+    "name": "{{newName}}",
+    "email": "{{newEmail}}",
+    "password": "{{newPassword}}"
+  }
 }
 
 ###
@@ -98,18 +76,14 @@ mutation Register($name: String!, $email: String!, $password: String!) {
 ### Register with a duplicate email (expects EMAIL_TAKEN)
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Register($name: String!, $email: String!, $password: String!) {
-  register(name: $name, email: $email, password: $password) {
-    id
-  }
-}
 
 {
-  "name": "Duplicate User",
-  "email": "{{newEmail}}",
-  "password": "{{newPassword}}"
+  "query": "mutation Register($name: String!, $email: String!, $password: String!) { register(name: $name, email: $email, password: $password) { id } }",
+  "variables": {
+    "name": "Duplicate User",
+    "email": "{{newEmail}}",
+    "password": "{{newPassword}}"
+  }
 }
 
 ###
@@ -117,17 +91,13 @@ mutation Register($name: String!, $email: String!, $password: String!) {
 ### Login before email confirmation (expects EMAIL_NOT_VERIFIED)
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Login($email: String!, $password: String!) {
-  login(email: $email, password: $password) {
-    access_token
-  }
-}
 
 {
-  "email": "{{newEmail}}",
-  "password": "{{newPassword}}"
+  "query": "mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }",
+  "variables": {
+    "email": "{{newEmail}}",
+    "password": "{{newPassword}}"
+  }
 }
 
 ###
@@ -135,19 +105,12 @@ mutation Login($email: String!, $password: String!) {
 ### Confirm email using the token from the verification email
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation ConfirmEmail($token: String!) {
-  confirmEmail(token: $token) {
-    id
-    name
-    email
-    email_verified_at
-  }
-}
 
 {
-  "token": "{{verificationToken}}"
+  "query": "mutation ConfirmEmail($token: String!) { confirmEmail(token: $token) { id name email email_verified_at } }",
+  "variables": {
+    "token": "{{verificationToken}}"
+  }
 }
 
 ###
@@ -155,16 +118,12 @@ mutation ConfirmEmail($token: String!) {
 ### Confirm email with an invalid or reused token (expects INVALID_VERIFICATION_TOKEN)
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation ConfirmEmail($token: String!) {
-  confirmEmail(token: $token) {
-    id
-  }
-}
 
 {
-  "token": "invalid-token"
+  "query": "mutation ConfirmEmail($token: String!) { confirmEmail(token: $token) { id } }",
+  "variables": {
+    "token": "invalid-token"
+  }
 }
 
 ###
@@ -172,23 +131,13 @@ mutation ConfirmEmail($token: String!) {
 ### Login with the newly verified user
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Login($email: String!, $password: String!) {
-  login(email: $email, password: $password) {
-    access_token
-    user {
-      id
-      name
-      email
-      email_verified_at
-    }
-  }
-}
 
 {
-  "email": "{{newEmail}}",
-  "password": "{{newPassword}}"
+  "query": "mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token user { id name email email_verified_at } } }",
+  "variables": {
+    "email": "{{newEmail}}",
+    "password": "{{newPassword}}"
+  }
 }
 
 ###
@@ -196,14 +145,12 @@ mutation Login($email: String!, $password: String!) {
 ### Request password reset (generic success; queues reset email job only for existing users)
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation RequestPasswordReset($email: String!) {
-  requestPasswordReset(email: $email)
-}
 
 {
-  "email": "{{newEmail}}"
+  "query": "mutation RequestPasswordReset($email: String!) { requestPasswordReset(email: $email) }",
+  "variables": {
+    "email": "{{newEmail}}"
+  }
 }
 
 ###
@@ -211,16 +158,14 @@ mutation RequestPasswordReset($email: String!) {
 ### Reset password using the token from the reset email
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation ResetPassword($email: String!, $token: String!, $password: String!) {
-  resetPassword(email: $email, token: $token, password: $password)
-}
 
 {
-  "email": "{{newEmail}}",
-  "token": "{{resetToken}}",
-  "password": "{{resetPassword}}"
+  "query": "mutation ResetPassword($email: String!, $token: String!, $password: String!) { resetPassword(email: $email, token: $token, password: $password) }",
+  "variables": {
+    "email": "{{newEmail}}",
+    "token": "{{resetToken}}",
+    "password": "{{resetPassword}}"
+  }
 }
 
 ###
@@ -228,16 +173,14 @@ mutation ResetPassword($email: String!, $token: String!, $password: String!) {
 ### Reset password with an invalid, reused, or expired token (expects INVALID_PASSWORD_RESET_TOKEN)
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation ResetPassword($email: String!, $token: String!, $password: String!) {
-  resetPassword(email: $email, token: $token, password: $password)
-}
 
 {
-  "email": "{{newEmail}}",
-  "token": "invalid-token",
-  "password": "{{resetPassword}}"
+  "query": "mutation ResetPassword($email: String!, $token: String!, $password: String!) { resetPassword(email: $email, token: $token, password: $password) }",
+  "variables": {
+    "email": "{{newEmail}}",
+    "token": "invalid-token",
+    "password": "{{resetPassword}}"
+  }
 }
 
 ###
@@ -245,20 +188,11 @@ mutation ResetPassword($email: String!, $token: String!, $password: String!) {
 ### Login with the new password after reset
 POST {{host}}/graphql
 Content-Type: application/json
-X-REQUEST-TYPE: GraphQL
-
-mutation Login($email: String!, $password: String!) {
-  login(email: $email, password: $password) {
-    access_token
-    user {
-      id
-      name
-      email
-    }
-  }
-}
 
 {
-  "email": "{{newEmail}}",
-  "password": "{{resetPassword}}"
+  "query": "mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token user { id name email } } }",
+  "variables": {
+    "email": "{{newEmail}}",
+    "password": "{{resetPassword}}"
+  }
 }
