@@ -4,11 +4,6 @@
 @device = rest-client
 
 
-
-# Copy the raw tokens from the Mailtrap/log email before running the matching mutation.
-@resetToken = paste-reset-token-from-email
-
-
 ### Toeken-based authentication (run this first) 
 POST {{host}}/graphql
 Content-Type: application/json
@@ -49,6 +44,9 @@ mutation createCategory(
       description:$description
   ) {    
     name
+    type
+    is_fixed
+    description
   }
 }
 
