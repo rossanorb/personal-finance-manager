@@ -10,6 +10,7 @@ use App\Application\Auth\DTO\LoginInputDTO;
 use App\Application\Auth\DTO\RegisterUserInputDTO;
 use App\Application\Auth\DTO\RequestPasswordResetInputDTO;
 use App\Application\Auth\DTO\ResetPasswordInputDTO;
+use App\Application\Auth\Port\SessionAuthenticatorInterface;
 use App\Application\Auth\UseCase\ConfirmEmailUseCase;
 use App\Application\Auth\UseCase\LoginUseCase;
 use App\Application\Auth\UseCase\RegisterUserUseCase;
@@ -21,6 +22,7 @@ use App\Domain\User\Exception\EmailNotVerifiedException;
 use App\Domain\User\Exception\InvalidCredentialsException;
 use App\Domain\User\Exception\InvalidPasswordResetTokenException;
 use App\Domain\User\Exception\InvalidVerificationTokenException;
+use App\Domain\User\Model\UserId;
 use App\Infrastructure\GraphQL\Errors\EmailNotVerifiedError;
 use App\Infrastructure\GraphQL\Errors\EmailTakenError;
 use App\Infrastructure\GraphQL\Errors\InvalidCredentialsError;
@@ -37,6 +39,7 @@ final readonly class AuthMutationResolver
         private ConfirmEmailUseCase $confirmEmailUseCase,
         private RequestPasswordResetUseCase $requestPasswordResetUseCase,
         private ResetPasswordUseCase $resetPasswordUseCase,
+        private SessionAuthenticatorInterface $sessionAuthenticator,
     ) {}
 
     /**
@@ -51,12 +54,20 @@ final readonly class AuthMutationResolver
         );
 
         try {
-            return ($this->loginUseCase)($input);
+            $output = ($this->loginUseCase)($input);
         } catch (InvalidCredentialsException) {
             throw new InvalidCredentialsError;
         } catch (EmailNotVerifiedException) {
             throw new EmailNotVerifiedError;
         }
+
+        $request = $context->request();
+        if ($request !== null && $request->hasSession()) {
+            $this->sessionAuthenticator->login(UserId::fromString($output->user->id));
+            $request->session()->regenerate();
+        }
+
+        return $output;
     }
 
     /**

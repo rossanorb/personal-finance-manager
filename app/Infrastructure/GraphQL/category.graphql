@@ -13,6 +13,7 @@ extend type Mutation {
         "An optional description of the category."
         description: String @rules(apply: ["nullable", "string", "max:255"])
     ): Category!
+        @guard(with: ["sanctum"])
         @field(
             resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Mutations\\CategoryMutationResolver@createCategory"
         )

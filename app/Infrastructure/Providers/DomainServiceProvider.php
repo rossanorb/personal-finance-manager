@@ -9,6 +9,7 @@ use App\Application\Auth\Port\AuthTokenPolicyInterface;
 use App\Application\Auth\Port\EmailVerificationTokenStoreInterface;
 use App\Application\Auth\Port\PasswordHasherInterface;
 use App\Application\Auth\Port\PasswordResetTokenStoreInterface;
+use App\Application\Auth\Port\SessionAuthenticatorInterface;
 use App\Application\Auth\Port\TokenIssuerInterface;
 use App\Domain\User\Repository\UserRepositoryInterface;
 use App\Infrastructure\Database\Eloquent\Repositories\EloquentEmailVerificationTokenStore;
@@ -17,6 +18,7 @@ use App\Infrastructure\Database\Eloquent\Repositories\EloquentUserRepository;
 use App\Infrastructure\Jobs\QueuedAuthEmailDispatcher;
 use App\Infrastructure\Security\LaravelAuthTokenPolicy;
 use App\Infrastructure\Security\LaravelPasswordHasher;
+use App\Infrastructure\Security\LaravelSessionAuthenticator;
 use App\Infrastructure\Security\SanctumTokenIssuer;
 use Illuminate\Support\ServiceProvider;
 
@@ -30,6 +32,7 @@ final class DomainServiceProvider extends ServiceProvider
         $this->app->bind(AuthEmailDispatcherInterface::class, QueuedAuthEmailDispatcher::class);
         $this->app->bind(AuthTokenPolicyInterface::class, LaravelAuthTokenPolicy::class);
         $this->app->bind(PasswordHasherInterface::class, LaravelPasswordHasher::class);
+        $this->app->bind(SessionAuthenticatorInterface::class, LaravelSessionAuthenticator::class);
         $this->app->bind(TokenIssuerInterface::class, SanctumTokenIssuer::class);
     }
 }

@@ -54,6 +54,36 @@ final class LoginTest extends TestCase
         ]);
     }
 
+    public function test_it_establishes_a_web_session_for_stateful_requests(): void
+    {
+        config(['sanctum.stateful' => ['localhost:5173']]);
+
+        $user = UserModel::factory()->create([
+            'email' => 'alice@example.com',
+            'password' => 'secret-password',
+        ]);
+
+        $response = $this->graphQL(/** @lang GraphQL */ '
+            mutation Login($email: String!, $password: String!) {
+                login(email: $email, password: $password) {
+                    access_token
+                    user {
+                        id
+                    }
+                }
+            }
+        ', [
+            'email' => 'alice@example.com',
+            'password' => 'secret-password',
+        ], [], [
+            'Origin' => 'http://localhost:5173',
+        ]);
+
+        $response->assertJsonPath('data.login.user.id', (string) $user->id);
+        $this->assertIsString($response->json('data.login.access_token'));
+        $this->assertAuthenticatedAs($user, 'web');
+    }
+
     public function test_it_rejects_an_invalid_password(): void
     {
         UserModel::factory()->create([

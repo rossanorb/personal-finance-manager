@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\GraphQL\Resolvers\Mutations;
 
-use Nuwave\Lighthouse\Execution\ResolveInfo;
-use Nuwave\Lighthouse\Support\Contracts\GraphQLContext;
 use App\Application\Category\DTO\CreateCategoryInputDTO;
 use App\Application\Category\DTO\CreateCategoryOutputDTO;
-use App\Domain\Category\Exception\CategoryAlreadyExistsException;
+use App\Domain\User\Model\UserId;
 use App\Infrastructure\GraphQL\Errors\CategoryAlreadyExists;
 use GraphQL\Error\Error as GraphQLException;
-
+use Nuwave\Lighthouse\Exceptions\AuthenticationException;
+use Nuwave\Lighthouse\Execution\ResolveInfo;
+use Nuwave\Lighthouse\Support\Contracts\GraphQLContext;
 
 final readonly class CategoryMutationResolver
 {
@@ -20,7 +20,13 @@ final readonly class CategoryMutationResolver
     public function createCategory(mixed $root, array $args, GraphQLContext $context, ResolveInfo $info): CreateCategoryOutputDTO
     {
 
+        $user = $context->user();
+        if ($user === null) {
+            throw new AuthenticationException;
+        }
+
         $input = new CreateCategoryInputDTO(
+            userId: UserId::fromString((string) $user->getAuthIdentifier()),
             name: (string) $args['name'],
             type: (string) $args['type'],
             isFixed: (bool) $args['is_fixed'],

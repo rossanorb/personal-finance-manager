@@ -30,6 +30,9 @@ return [
             // Ensures the request is not vulnerable to cross-site request forgery.
             // Nuwave\Lighthouse\Http\Middleware\EnsureXHR::class,
 
+            // Starts a session and validates CSRF for requests from configured stateful SPA domains.
+            Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
+
             // Always set the `Accept: application/json` header.
             Nuwave\Lighthouse\Http\Middleware\AcceptJson::class,
 
@@ -293,6 +296,7 @@ return [
 
     'error_handlers' => [
         Nuwave\Lighthouse\Execution\AuthenticationErrorHandler::class,
+        App\Infrastructure\GraphQL\Errors\AuthenticationCodeErrorHandler::class,
         Nuwave\Lighthouse\Execution\AuthorizationErrorHandler::class,
         Nuwave\Lighthouse\Execution\ValidationErrorHandler::class,
         Nuwave\Lighthouse\Execution\ReportingErrorHandler::class,

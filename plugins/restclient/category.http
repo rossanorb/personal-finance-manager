@@ -2,15 +2,16 @@
 @email = master@master.com
 @password = pfM@37195
 @device = rest-client
+@origin = http://localhost:5173
 
-
-### Toeken-based authentication (run this first) 
+### Token-based authentication (run this first)
+# @name login
 POST {{host}}/graphql
 Content-Type: application/json
 X-REQUEST-TYPE: GraphQL
 
-mutation Login($email: String!, $password: String!) {
-  login(email: $email, password: $password) {
+mutation Login($email: String!, $password: String!, $device: String) {
+  login(email: $email, password: $password, device: $device) {
     access_token
     user {
       id
@@ -23,10 +24,49 @@ mutation Login($email: String!, $password: String!) {
 
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "device": "{{device}}"
 }
 
-######## Create a new category (run this first)
+###
+
+@token = {{login.response.body.$.data.login.access_token}}
+
+### Create a new category with a bearer token (expects success)
+POST {{host}}/graphql
+Content-Type: application/json
+Authorization: Bearer {{token}}
+X-REQUEST-TYPE: GraphQL
+
+mutation createCategory(
+  $name: String!,
+  $type: CategoryType!,
+  $is_fixed: Boolean!,
+  $description: String
+) {
+  createCategory(
+    name: $name,
+    type: $type,
+    is_fixed: $is_fixed,
+    description: $description
+  ) {
+    name
+    type
+    is_fixed
+    description
+  }
+}
+
+{
+  "name": "Supermarket",
+  "type": "EXPENSE",
+  "is_fixed": false,
+  "description": "Grocery shopping"
+}
+
+###
+
+### Create a category without credentials (expects UNAUTHENTICATED)
 POST {{host}}/graphql
 Content-Type: application/json
 X-REQUEST-TYPE: GraphQL
@@ -38,11 +78,11 @@ mutation createCategory(
   $description: String
 ) {
   createCategory(
-    	name: $name,
-    	type: $type, 
-      is_fixed: $is_fixed
-      description:$description
-  ) {    
+    name: $name,
+    type: $type,
+    is_fixed: $is_fixed,
+    description: $description
+  ) {
     name
     type
     is_fixed
@@ -51,9 +91,92 @@ mutation createCategory(
 }
 
 {
-  "name": "Market", 
-  "type": "INCOME",
+  "name": "Supermarket",
+  "type": "EXPENSE",
   "is_fixed": false,
-  "description": "Compras de mercado"  
+  "description": "Grocery shopping"
 }
 
+###
+
+### Create a category with an invalid bearer token (expects UNAUTHENTICATED)
+POST {{host}}/graphql
+Content-Type: application/json
+Authorization: Bearer invalid-token
+X-REQUEST-TYPE: GraphQL
+
+mutation createCategory(
+  $name: String!,
+  $type: CategoryType!,
+  $is_fixed: Boolean!,
+  $description: String
+) {
+  createCategory(
+    name: $name,
+    type: $type,
+    is_fixed: $is_fixed,
+    description: $description
+  ) {
+    name
+    type
+    is_fixed
+    description
+  }
+}
+
+{
+  "name": "Supermarket",
+  "type": "EXPENSE",
+  "is_fixed": false,
+  "description": "Grocery shopping"
+}
+
+###
+
+### Stateful SPA request without a CSRF token (expects 419)
+POST {{host}}/graphql
+Content-Type: application/json
+Origin: {{origin}}
+Authorization: Bearer {{token}}
+X-REQUEST-TYPE: GraphQL
+
+mutation createCategory(
+  $name: String!,
+  $type: CategoryType!,
+  $is_fixed: Boolean!,
+  $description: String
+) {
+  createCategory(
+    name: $name,
+    type: $type,
+    is_fixed: $is_fixed,
+    description: $description
+  ) {
+    name
+    type
+    is_fixed
+    description
+  }
+}
+
+{
+  "name": "Supermarket",
+  "type": "EXPENSE",
+  "is_fixed": false,
+  "description": "Grocery shopping"
+}
+
+###
+
+### Fetch the CSRF cookie for the SPA origin (expects 204 with XSRF-TOKEN cookie)
+GET {{host}}/sanctum/csrf-cookie
+Accept: application/json
+Origin: {{origin}}
+
+###
+
+### Credentialed CORS preflight for GraphQL (expects 204 with allow-origin and allow-credentials)
+OPTIONS {{host}}/graphql
+Origin: {{origin}}
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: content-type, authorization
