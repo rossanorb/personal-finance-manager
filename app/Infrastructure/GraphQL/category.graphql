@@ -1,0 +1,58 @@
+extend type Mutation {
+    "Create a new Category."
+    createCategory(
+        "The name of the category."
+        name: String! @rules(apply: ["required", "string", "max:100"])
+
+        "The type of the category."
+        type: CategoryType! @rules(apply: ["required"])
+
+        "Whether the category is a fixed expense/income."
+        is_fixed: Boolean! @rules(apply: ["required", "boolean"])
+
+        "An optional description of the category."
+        description: String @rules(apply: ["nullable", "string", "max:255"])
+    ): Category!
+        @field(
+            resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Mutations\\CategoryMutationResolver@createCategory"
+        )
+}
+
+"The type of a category."
+enum CategoryType {
+    "Income category."
+    INCOME
+
+    "Expense category."
+    EXPENSE
+}
+
+"A financial category."
+type Category {
+    "Unique primary key."
+    id: ID!
+
+    "The parent category, if any."
+    parent_id: ID @rename(attribute: "parentId")
+
+    "The type of the category."
+    type: CategoryType!
+
+    "Whether the category is a fixed expense/income."
+    is_fixed: Boolean! @rename(attribute: "isFixed")
+
+    "The name of the category."
+    name: String!
+
+    "An optional description of the category."
+    description: String
+
+    "Whether the category is active."
+    is_active: Boolean! @rename(attribute: "isActive")
+
+    "When the category was created."
+    created_at: DateTime! @rename(attribute: "createdAt")
+
+    "When the category was last updated."
+    updated_at: DateTime! @rename(attribute: "updatedAt")
+}

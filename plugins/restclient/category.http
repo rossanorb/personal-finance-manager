@@ -1,0 +1,61 @@
+@host = http://localhost:8000
+@email = master@master.com
+@password = pfM@37195
+@device = rest-client
+
+
+
+# Copy the raw tokens from the Mailtrap/log email before running the matching mutation.
+@resetToken = paste-reset-token-from-email
+
+
+### Toeken-based authentication (run this first) 
+POST {{host}}/graphql
+Content-Type: application/json
+X-REQUEST-TYPE: GraphQL
+
+mutation Login($email: String!, $password: String!) {
+  login(email: $email, password: $password) {
+    access_token
+    user {
+      id
+      name
+      email
+      email_verified_at
+    }
+  }
+}
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+######## Create a new category (run this first)
+POST {{host}}/graphql
+Content-Type: application/json
+X-REQUEST-TYPE: GraphQL
+
+mutation createCategory(
+  $name: String!,
+  $type: CategoryType!,
+  $is_fixed: Boolean!,
+  $description: String
+) {
+  createCategory(
+    	name: $name,
+    	type: $type, 
+      is_fixed: $is_fixed
+      description:$description
+  ) {    
+    name
+  }
+}
+
+{
+  "name": "Market", 
+  "type": "INCOME",
+  "is_fixed": false,
+  "description": "Compras de mercado"  
+}
+

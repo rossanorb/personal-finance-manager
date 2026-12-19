@@ -1,9 +1,9 @@
-type Query {
+extend type Query {
     "Basic API availability check."
     health: String! @field(resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Queries\\HealthQueryResolver@health")
 }
 
-type Mutation {
+extend type Mutation {
     "Register a new unverified user account."
     register(
       "The name of the user."
