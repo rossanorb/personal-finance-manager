@@ -21,6 +21,33 @@ extend type Mutation {
         )
 }
 
+# extend type Query {
+#     "Get a category by its ID."
+#     category(id: ID! @rules(apply: ["required"])): Category!
+#         @guard(with: ["sanctum"])
+#         @field(
+#             resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Queries\\CategoryQueryResolver@category"
+#         )
+# }
+
+extend type Query {
+    "Get all categories."
+    categories(
+        "The user ID."
+        user_id: ID! @rules(apply: ["required"])
+
+        "The parent category, if any."
+        parent_id: ID @rules(apply: ["nullable"])
+
+        "The type of the categories to get."
+        type: CategoryType @rules(apply: ["nullable"])
+    ): [Category!]!
+        @guard(with: ["sanctum"])
+        @field(
+            resolver: "App\\Infrastructure\\GraphQL\\Resolvers\\Queries\\CategoryQueryResolver@categories"
+        )
+}
+
 "The type of a category."
 enum CategoryType {
     "Income category."
