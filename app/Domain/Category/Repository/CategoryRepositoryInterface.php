@@ -7,14 +7,18 @@ namespace App\Domain\Category\Repository;
 use App\Domain\Category\Model\Category;
 use App\Domain\Category\Model\CategoryId;
 use App\Domain\Category\Model\CategoryType;
+use App\Domain\User\Model\UserId;
 
 interface CategoryRepositoryInterface
 {
-    public function findById(CategoryId $id): ?Category;
+    public function findByName(UserId $userId, string $name, CategoryType $type): ?Category;
 
-    public function findByUserAndTypeAndName(int $userId, string $type, string $name): ?Category;
-
-    public function create(Category $category): CategoryId;
-
-    public function save(Category $category): Category;
+    public function create(
+        UserId $userId,
+        string $name,
+        CategoryType $type,
+        bool $isFixed,
+        ?string $description,
+        ?CategoryId $parentId
+    ): Category;
 }

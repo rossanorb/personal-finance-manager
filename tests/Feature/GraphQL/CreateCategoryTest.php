@@ -15,12 +15,14 @@ final class CreateCategoryTest extends TestCase
     use RefreshDatabase;
 
     private const MUTATION = <<<'GRAPHQL'
-        mutation CreateCategory($name: String!, $type: CategoryType!, $is_fixed: Boolean!, $description: String) {
-            createCategory(name: $name, type: $type, is_fixed: $is_fixed, description: $description) {
+        mutation CreateCategory($name: String!, $type: CategoryType!, $is_fixed: Boolean!, $description: String, $parent_id: ID) {
+            createCategory(name: $name, type: $type, is_fixed: $is_fixed, description: $description, parent_id: $parent_id) {
+                id
                 name
                 type
                 is_fixed
                 description
+                parent_id
             }
         }
     GRAPHQL;
@@ -42,7 +44,17 @@ final class CreateCategoryTest extends TestCase
         $response->assertJsonPath('data.createCategory.name', 'Market');
         $response->assertJsonPath('data.createCategory.type', 'INCOME');
         $response->assertJsonPath('data.createCategory.is_fixed', false);
-        $this->assertDatabaseCount('categories', 0);
+        $response->assertJsonPath('data.createCategory.description', 'Compras de mercado');
+        $response->assertJsonPath('data.createCategory.parent_id', null);
+        $this->assertDatabaseCount('categories', 1);
+        $this->assertDatabaseHas('categories', [
+            'user_id' => $user->id,
+            'name' => 'Market',
+            'type' => 'INCOME',
+            'is_fixed' => false,
+            'description' => 'Compras de mercado',
+            'parent_id' => null,
+        ]);
     }
 
     public function test_it_allows_category_creation_with_a_bearer_token(): void
@@ -55,6 +67,60 @@ final class CreateCategoryTest extends TestCase
         ]);
 
         $response->assertJsonPath('data.createCategory.name', 'Market');
+        $this->assertDatabaseCount('categories', 1);
+        $this->assertDatabaseHas('categories', [
+            'user_id' => $user->id,
+            'name' => 'Market',
+        ]);
+    }
+
+    public function test_it_creates_a_child_category(): void
+    {
+        $user = UserModel::factory()->create();
+
+        $parentResponse = $this->actingAs($user)->graphQL(self::MUTATION, $this->variables());
+        $parentId = $parentResponse->json('data.createCategory.id');
+
+        $response = $this->actingAs($user)->graphQL(self::MUTATION, [
+            ...$this->variables(),
+            'name' => 'Rent',
+            'type' => 'EXPENSE',
+            'is_fixed' => true,
+            'description' => null,
+            'parent_id' => $parentId,
+        ]);
+
+        $response->assertJsonPath('data.createCategory.name', 'Rent');
+        $response->assertJsonPath('data.createCategory.parent_id', (string) $parentId);
+        $this->assertDatabaseHas('categories', [
+            'user_id' => $user->id,
+            'name' => 'Rent',
+            'parent_id' => $parentId,
+        ]);
+    }
+
+    public function test_it_rejects_duplicate_category_for_the_same_user(): void
+    {
+        $user = UserModel::factory()->create();
+
+        $this->actingAs($user)->graphQL(self::MUTATION, $this->variables());
+
+        $response = $this->actingAs($user)->graphQL(self::MUTATION, $this->variables());
+
+        $response->assertJsonPath('errors.0.extensions.code', 'UNIQUE_CATEGORY');
+        $this->assertDatabaseCount('categories', 1);
+    }
+
+    public function test_it_allows_the_same_category_name_for_different_users(): void
+    {
+        $firstUser = UserModel::factory()->create();
+        $secondUser = UserModel::factory()->create();
+
+        $this->actingAs($firstUser)->graphQL(self::MUTATION, $this->variables());
+        $response = $this->actingAs($secondUser)->graphQL(self::MUTATION, $this->variables());
+
+        $response->assertJsonPath('data.createCategory.name', 'Market');
+        $this->assertDatabaseCount('categories', 2);
     }
 
     public function test_it_rejects_an_invalid_bearer_token(): void
@@ -140,6 +206,7 @@ final class CreateCategoryTest extends TestCase
             'type' => 'INCOME',
             'is_fixed' => false,
             'description' => 'Compras de mercado',
+            'parent_id' => null,
         ];
     }
 }

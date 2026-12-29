@@ -8,12 +8,11 @@ final readonly class Category
 {
     public function __construct(
         private CategoryId $id,
-        private CategoryId|null $parentId,
+        private ?CategoryId $parentId,
         private CategoryType $type,
         private bool $isFixed,
         private string $name,
         private ?string $description,
-        private bool $isActive,
         private \DateTimeImmutable $createdAt,
         private \DateTimeImmutable $updatedAt,
     ) {}
@@ -46,11 +45,6 @@ final readonly class Category
     public function getDescription(): ?string
     {
         return $this->description;
-    }
-
-    public function isActive(): bool
-    {
-        return $this->isActive;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

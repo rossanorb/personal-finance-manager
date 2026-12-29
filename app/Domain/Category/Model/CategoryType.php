@@ -3,14 +3,15 @@
 declare(strict_types=1);
 
 namespace App\Domain\Category\Model;
-use CategoryTypeEnum;
+
+use InvalidArgumentException;
 
 final readonly class CategoryType
 {
     public function __construct(private string $value)
     {
-        if (!in_array($this->value, [CategoryTypeEnum::INCOME->value, CategoryTypeEnum::EXPENSE->value])) {
-            throw new \InvalidArgumentException('Invalid category type.');
+        if (CategoryTypeEnum::tryFrom($this->value) === null) {
+            throw new InvalidArgumentException('Invalid category type.');
         }
     }
 

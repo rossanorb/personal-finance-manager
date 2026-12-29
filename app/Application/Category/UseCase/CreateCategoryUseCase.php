@@ -6,6 +6,8 @@ namespace App\Application\Category\UseCase;
 
 use App\Application\Category\DTO\CreateCategoryInputDTO;
 use App\Application\Category\DTO\CreateCategoryOutputDTO;
+use App\Domain\Category\Exception\CategoryAlreadyExistsException;
+use App\Domain\Category\Repository\CategoryRepositoryInterface;
 
 final readonly class CreateCategoryUseCase
 {
@@ -15,17 +17,22 @@ final readonly class CreateCategoryUseCase
 
     public function __invoke(CreateCategoryInputDTO $input): CreateCategoryOutputDTO
     {
-        if ($this->categories->findByName($input->name) !== null) {
+        $name = trim($input->name);
+        $description = $input->description !== null ? trim($input->description) : null;
+
+        if ($this->categories->findByName($input->userId, $name, $input->type) !== null) {
             throw new CategoryAlreadyExistsException;
         }
 
         $category = $this->categories->create(
-            name: trim($input->name),
+            userId: $input->userId,
+            name: $name,
             type: $input->type,
-            is_fixed: $input->isFixed,
-            description: trim($input->description),
+            isFixed: $input->isFixed,
+            description: $description,
+            parentId: $input->parentId
         );
 
-        return CategoryOutputDTO::fromDomain($category);
+        return CreateCategoryOutputDTO::fromDomain($category);
     }
 }

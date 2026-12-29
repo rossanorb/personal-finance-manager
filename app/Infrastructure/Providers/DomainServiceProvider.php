@@ -11,7 +11,9 @@ use App\Application\Auth\Port\PasswordHasherInterface;
 use App\Application\Auth\Port\PasswordResetTokenStoreInterface;
 use App\Application\Auth\Port\SessionAuthenticatorInterface;
 use App\Application\Auth\Port\TokenIssuerInterface;
+use App\Domain\Category\Repository\CategoryRepositoryInterface;
 use App\Domain\User\Repository\UserRepositoryInterface;
+use App\Infrastructure\Database\Eloquent\Repositories\EloquentCategoryRepository;
 use App\Infrastructure\Database\Eloquent\Repositories\EloquentEmailVerificationTokenStore;
 use App\Infrastructure\Database\Eloquent\Repositories\EloquentPasswordResetTokenStore;
 use App\Infrastructure\Database\Eloquent\Repositories\EloquentUserRepository;
@@ -34,5 +36,6 @@ final class DomainServiceProvider extends ServiceProvider
         $this->app->bind(PasswordHasherInterface::class, LaravelPasswordHasher::class);
         $this->app->bind(SessionAuthenticatorInterface::class, LaravelSessionAuthenticator::class);
         $this->app->bind(TokenIssuerInterface::class, SanctumTokenIssuer::class);
+        $this->app->bind(CategoryRepositoryInterface::class, EloquentCategoryRepository::class);
     }
 }

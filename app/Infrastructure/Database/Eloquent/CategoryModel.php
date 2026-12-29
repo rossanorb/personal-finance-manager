@@ -7,10 +7,10 @@ namespace App\Infrastructure\Database\Eloquent;
 use App\Domain\Category\Model\Category;
 use App\Domain\Category\Model\CategoryId;
 use App\Domain\Category\Model\CategoryType;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
 
-#[Fillable(['user_id', 'type', 'name', 'is_fixed', 'parent_id', 'is_active', 'description'])]
+#[Fillable(['user_id', 'type', 'name', 'is_fixed', 'parent_id', 'description'])]
 class CategoryModel extends Model
 {
     protected $table = 'categories';
@@ -20,13 +20,12 @@ class CategoryModel extends Model
         'parent_id' => 'integer',
         'type' => 'string',
         'is_fixed' => 'boolean',
-        'is_active' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
 
     protected $visible = [
-        'id', 'user_id', 'type', 'name', 'is_fixed', 'parent_id', 'is_active',
+        'id', 'user_id', 'type', 'name', 'is_fixed', 'parent_id',
         'description', 'created_at', 'updated_at',
     ];
 
@@ -69,19 +68,18 @@ class CategoryModel extends Model
         return CategoryId::fromString((string) $this->parent_id);
     }
 
-    public function getIsActive(): bool
-    {
-        return (bool) $this->is_active;
-    }
-
     public function getCreatedAt(): \DateTimeImmutable
     {
-        return $this->created_at ? new \DateTimeImmutable($this->created_at) : new \DateTimeImmutable();
+        return $this->created_at instanceof \DateTimeInterface
+            ? \DateTimeImmutable::createFromInterface($this->created_at)
+            : new \DateTimeImmutable;
     }
 
     public function getUpdatedAt(): \DateTimeImmutable
     {
-        return $this->updated_at ? new \DateTimeImmutable($this->updated_at) : new \DateTimeImmutable();
+        return $this->updated_at instanceof \DateTimeInterface
+            ? \DateTimeImmutable::createFromInterface($this->updated_at)
+            : new \DateTimeImmutable;
     }
 
     public function toDomain(): Category
@@ -93,7 +91,6 @@ class CategoryModel extends Model
             isFixed: $this->getIsFixed(),
             name: $this->getName(),
             description: $this->getDescription(),
-            isActive: $this->getIsActive(),
             createdAt: $this->getCreatedAt(),
             updatedAt: $this->getUpdatedAt(),
         );

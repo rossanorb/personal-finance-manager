@@ -1,0 +1,17 @@
+# PHP / Laravel
+vendor/
+bootstrap/cache/
+storage/
+node_modules/
+public/build/
+public/hot
+.env
+*.php
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

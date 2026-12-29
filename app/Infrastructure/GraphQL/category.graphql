@@ -4,6 +4,8 @@ extend type Mutation {
         "The name of the category."
         name: String! @rules(apply: ["required", "string", "max:100"])
 
+        parent_id: ID @rules(apply: ["nullable"])
+
         "The type of the category."
         type: CategoryType! @rules(apply: ["required"])
 
