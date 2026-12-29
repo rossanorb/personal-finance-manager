@@ -28,6 +28,26 @@ mutation Login($email: String!, $password: String!, $device: String) {
   "device": "{{device}}"
 }
 
+
+### List categories
+
+POST {{host}}/graphql
+Content-Type: application/json
+Authorization: Bearer {{token}}
+X-REQUEST-TYPE: GraphQL
+
+query categories {
+  categories(user_id: "1", type: INCOME){
+    id
+    parent_id
+    type
+    description    
+    name
+    is_fixed  
+  }
+}
+
+
 ###
 
 @token = {{login.response.body.$.data.login.access_token}}
